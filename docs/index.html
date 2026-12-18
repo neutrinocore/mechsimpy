@@ -289,23 +289,6 @@
   .steps li::before { content: counter(s, decimal-leading-zero); font: 500 12px/1.9 var(--mono); color: var(--accent); }
   .two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); }
 
-  /* ---------- related projects ---------- */
-  .refs { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
-  .refs li { display: grid; grid-template-columns: minmax(0, 3.2fr) 150px minmax(0, 4fr) minmax(0, 2fr); gap: 20px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--rule); }
-  .refs .refs-h { padding: 10px 0; border-bottom-color: var(--rule-2); font: 500 11.5px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); }
-  .ref-name strong { display: block; font-weight: 600; font-size: 15.5px; letter-spacing: -.01em; }
-  .ref-name span { display: block; font-size: 13.5px; color: var(--ink-3); margin-top: 2px; }
-  .ref-cat .tag { margin-left: 0; }
-  .refs p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
-  .ref-link { font: 500 13px/1.5 var(--mono); color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); overflow-wrap: anywhere; }
-  .ref-link::after { content: ' ↗'; color: var(--ink-3); }
-  .ref-link:hover { color: var(--accent); }
-  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  @media screen and (max-width: 900px) {
-    .refs .refs-h { display: none; }
-    .refs li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  }
-
   /* ---------- footer ---------- */
   .foot { border-top: 1px solid var(--ink); padding: 26px 0 40px; margin-top: clamp(48px, 7vw, 88px); font-size: 14px; color: var(--ink-2); }
   .foot-in { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; }
@@ -390,7 +373,6 @@
       <a href="#gear-sim"><span>04</span>Gears</a>
       <a href="#fea-sim"><span>05</span>FEA</a>
       <a href="#status"><span>06</span>Status</a>
-      <a href="#related"><span>07</span>Related</a>
     </nav>
     <div class="top-btns">
       <a class="btn hide-sm" href="https://github.com/neutrinocore/mechsimpy">Source</a>
@@ -861,13 +843,24 @@ python examples/cantilever_fea_demo.py    # 1-D/2-D FEA, convergence, PNG + CSV 
         </tbody>
       </table></div>
       <h3 class="label" style="margin-top:36px">Used by</h3>
+      <p class="note muted">Layout preview: placeholder rows, not MechSimPy adopters.</p>
       <div class="tbl-wrap"><table class="tbl">
         <thead><tr><th>Project / course</th><th>Organisation</th><th>How it is used</th><th>Link</th></tr></thead>
+        <!-- LAYOUT PREVIEW ONLY: the 8 rows below are temporary placeholders for checking column widths,
+             typography and link styling in light/dark mode. They are NOT MechSimPy adopters.
+             Do not commit or publish; restore with `git restore docs/index.html` (back to "None listed yet."). -->
         <tbody>
           <!-- Add verified adopters here, for example:
           <tr><td>ME 3xx Machine Design</td><td>Example University</td><td>Gear-train homework checks</td><td><a href="https://…">course page</a></td></tr>
           -->
-          <tr><td colspan="4" class="muted">None listed yet.</td></tr>
+          <tr><td>Spur Gear Parametric Design and Motion Simulation</td><td>Mechanical Design Major Project</td><td>PySide6 + NumPy + Matplotlib for spur gear parametric design, 2D drawing, and motion simulation</td><td><a href="https://github.com/Erstickt07/Mechanical-Design-Major-Project" target="_blank" rel="noopener noreferrer">github.com/Erstickt07</a></td></tr>
+          <tr><td>pygeartrain Gear Train Calculation Library</td><td>CKraft11</td><td>Symbolic calculation of gear ratios, 2D gear profile generation, Matplotlib animation, CAD export</td><td><a href="https://github.com/CKraft11/pygeartrain" target="_blank" rel="noopener noreferrer">github.com/CKraft11</a></td></tr>
+          <tr><td>pyLabFEA Finite Element Analysis Teaching Package</td><td>Ruhr University Bochum ICAMS</td><td>Python FEA teaching and research, elastic-plastic material models, Jupyter tutorials</td><td><a href="https://pypi.org/project/pylabfea/" target="_blank" rel="noopener noreferrer">pypi.org/project/pylabfea</a></td></tr>
+          <tr><td>Carambola FEA Toolkit</td><td>victorcalixto</td><td>C++ FEM kernel + Python bindings, 3D truss/beam/shell elements, linear static analysis</td><td><a href="https://github.com/victorcalixto/Carambola" target="_blank" rel="noopener noreferrer">github.com/victorcalixto</a></td></tr>
+          <tr><td>FRC Team 8719 Robot Code Repository</td><td>Oakville High School Robotics</td><td>Command-based robot control framework, GitHub Actions templates</td><td><a href="https://github.com/OakvilleDynamics" target="_blank" rel="noopener noreferrer">github.com/OakvilleDynamics</a></td></tr>
+          <tr><td>FRC Team 4500 Robot Code</td><td>Clayton High School Robotics</td><td>Season robot code, template repository, practice robot projects</td><td><a href="https://github.com/FRCTeam4500" target="_blank" rel="noopener noreferrer">github.com/FRCTeam4500</a></td></tr>
+          <tr><td>FRC Team Neutrino</td><td>Story County, Iowa</td><td>Official team site, 30 students designing/building/programming robots annually</td><td><a href="https://teamneutrino.org" target="_blank" rel="noopener noreferrer">teamneutrino.org</a></td></tr>
+          <tr><td>WPILib Official Documentation</td><td>FIRST Robotics Competition</td><td>Control system documentation covering kinematics, path planning, and Python</td><td><a href="https://docs.wpilib.org" target="_blank" rel="noopener noreferrer">docs.wpilib.org</a></td></tr>
         </tbody>
       </table></div>
     </div>
@@ -876,55 +869,6 @@ python examples/cantilever_fea_demo.py    # 1-D/2-D FEA, convergence, PNG + CSV 
       <h3 class="label">License</h3>
       <p class="note">MIT. See <a href="https://github.com/neutrinocore/mechsimpy/blob/main/LICENSE"><code>LICENSE</code></a>.</p>
     </div>
-  </div>
-</section>
-
-<!-- ================================================================ 07 RELATED -->
-<section class="project" id="related">
-  <div class="wrap">
-    <div class="p-head">
-      <p class="p-no">07 · Related projects</p>
-      <h2>External references</h2>
-      <p class="kicker">Open-source libraries, teaching tools and robotics documentation that cover the same ground as MechSimPy:
-        gear kinematics, finite-element analysis and mechanical/robotics engineering. They are independent projects, listed as further reading.</p>
-    </div>
-    <ol class="refs">
-      <li class="refs-h" aria-hidden="true"><span>Project</span><span>Category</span><span>Description</span><span>Link</span></li>
-      <li><div class="ref-name"><strong>Spur Gear Parametric Design and Motion Simulation</strong><span>Mechanical Design Major Project (GitHub)</span></div>
-        <span class="ref-cat"><span class="tag">Gear Kinematics</span></span>
-        <p>PySide6 + NumPy + Matplotlib tool for spur-gear parametric design, 2-D drawing and motion simulation.</p>
-        <a class="ref-link" href="https://github.com/Erstickt07/Mechanical-Design-Major-Project" target="_blank" rel="noopener noreferrer">github.com/Erstickt07<span class="sr-only"> (opens in a new tab)</span></a></li>
-      <li><div class="ref-name"><strong>pygeartrain</strong><span>CKraft11 (GitHub)</span></div>
-        <span class="ref-cat"><span class="tag">Gear Kinematics</span></span>
-        <p>Symbolic gear-ratio calculations, 2-D gear profile generation, Matplotlib kinematic animation and CAD export.</p>
-        <a class="ref-link" href="https://github.com/CKraft11/pygeartrain" target="_blank" rel="noopener noreferrer">github.com/CKraft11<span class="sr-only"> (opens in a new tab)</span></a></li>
-      <li><div class="ref-name"><strong>pyLabFEA</strong><span>Ruhr University Bochum, ICAMS</span></div>
-        <span class="ref-cat"><span class="tag">FEA</span></span>
-        <p>Python FEA package for teaching and research, with elastic-plastic material models and Jupyter tutorials.</p>
-        <a class="ref-link" href="https://pypi.org/project/pylabfea/" target="_blank" rel="noopener noreferrer">pypi.org/project/pylabfea<span class="sr-only"> (opens in a new tab)</span></a></li>
-      <li><div class="ref-name"><strong>Carambola FEA Toolkit</strong><span>victorcalixto (GitHub)</span></div>
-        <span class="ref-cat"><span class="tag">FEA</span></span>
-        <p>C++ FEM kernel with Python bindings: 3-D truss, beam and shell elements for linear static analysis.</p>
-        <a class="ref-link" href="https://github.com/victorcalixto/Carambola" target="_blank" rel="noopener noreferrer">github.com/victorcalixto<span class="sr-only"> (opens in a new tab)</span></a></li>
-      <li><div class="ref-name"><strong>FRC Team 8719 Robot Code</strong><span>Oakville High School Robotics</span></div>
-        <span class="ref-cat"><span class="tag">Robotics</span></span>
-        <p>Command-based FRC robot control code with GitHub Actions CI templates.</p>
-        <a class="ref-link" href="https://github.com/OakvilleDynamics" target="_blank" rel="noopener noreferrer">github.com/OakvilleDynamics<span class="sr-only"> (opens in a new tab)</span></a></li>
-      <li><div class="ref-name"><strong>FRC Team 4500 Robot Code</strong><span>Clayton High School Robotics</span></div>
-        <span class="ref-cat"><span class="tag">Robotics</span></span>
-        <p>Season robot code, template repositories and practice-robot projects.</p>
-        <a class="ref-link" href="https://github.com/FRCTeam4500" target="_blank" rel="noopener noreferrer">github.com/FRCTeam4500<span class="sr-only"> (opens in a new tab)</span></a></li>
-      <li><div class="ref-name"><strong>FRC Team Neutrino</strong><span>Story County, Iowa</span></div>
-        <span class="ref-cat"><span class="tag">Robotics</span></span>
-        <p>Team site covering student-led robot design, fabrication and programming.</p>
-        <a class="ref-link" href="https://teamneutrino.org" target="_blank" rel="noopener noreferrer">teamneutrino.org<span class="sr-only"> (opens in a new tab)</span></a></li>
-      <li><div class="ref-name"><strong>WPILib Documentation</strong><span>FIRST Robotics Competition</span></div>
-        <span class="ref-cat"><span class="tag">Robotics</span></span>
-        <p>Control-system documentation covering kinematics, path planning and Python programming.</p>
-        <a class="ref-link" href="https://docs.wpilib.org" target="_blank" rel="noopener noreferrer">docs.wpilib.org<span class="sr-only"> (opens in a new tab)</span></a></li>
-    </ol>
-    <p class="fig-note">Listed for context only. These projects are maintained independently; their inclusion here does not mean they use or endorse MechSimPy.
-      Adopters of MechSimPy itself go in the <a href="#contributors">Used by</a> table.</p>
   </div>
 </section>
 </main>
