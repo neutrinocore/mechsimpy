@@ -387,17 +387,18 @@
 <section class="hero" id="overview">
   <div class="wrap hero-grid">
     <div>
-      <p class="eyebrow lab"><span><b>Python library</b> · v0.1.0 · MIT</span></p>
+      <p class="eyebrow lab"><span><b>Python library</b> · v0.1.0 · MIT · draft review copy</span></p>
       <h1>MechSimPy</h1>
-      <p class="lede">Spur-gear kinematics and introductory finite-element analysis for beams and brackets. Every solver is
-        checked against a closed-form result.</p>
+      <p class="lede">Open-source Python library for structural and gear-train simulation. v0.1.0 covers gear-train kinematics,
+        1-D beams and 2-D plane stress; 3-D structural elements, custom mesh generators and multi-axis solvers are in development.</p>
       <p class="cmd">pip install -e ".[dev]"</p>
     </div>
     <dl class="meta">
-      <div><dt>Gears</dt><dd>Involute geometry, contact ratio, undercut, compound trains</dd></div>
-      <div><dt>FEA</dt><dd>Euler–Bernoulli beam · Q4 plane stress · mesh convergence</dd></div>
-      <div><dt>Solvers</dt><dd>Sparse direct (SuperLU) · Jacobi-preconditioned CG</dd></div>
+      <div><dt>Gears</dt><dd>Gear-train kinematics: involute geometry, contact ratio, undercut, compound trains</dd></div>
+      <div><dt>FEA</dt><dd>1-D Euler–Bernoulli beam · 2-D Q4 plane stress · 3-D frame and solid elements <span class="tag">Roadmap</span></dd></div>
+      <div><dt>Solvers</dt><dd>Sparse direct (SuperLU) · Jacobi-preconditioned CG · multi-axis (6-DOF) solvers <span class="tag">Roadmap</span></dd></div>
       <div><dt>Output</dt><dd>CSV · legacy VTK for ParaView</dd></div>
+      <div><dt>Role</dt><dd>Creator and maintainer · reviewing community contributions (target 30+) <span class="tag">Draft</span></dd></div>
       <div><dt>Requires</dt><dd>Python ≥ 3.10 · numpy · scipy</dd></div>
       <div><dt>Source</dt><dd><a href="https://github.com/neutrinocore/mechsimpy">github.com/neutrinocore/mechsimpy</a></dd></div>
     </dl>
@@ -410,7 +411,7 @@
     <div class="p-head">
       <p class="p-no">01 · Start</p>
       <h2>Install and run</h2>
-      <p class="kicker">The core needs only numpy and scipy. The <code>[dev]</code> extra adds matplotlib for the example plots and pytest for the test suite.</p>
+      <p class="kicker">Set up for student design teams: the core needs only numpy and scipy, and the <code>[dev]</code> extra adds matplotlib for the example plots and pytest for the test suite.</p>
     </div>
 
     <div class="sub" id="install">
@@ -474,7 +475,7 @@ python examples/cantilever_fea_demo.py    # 1-D/2-D FEA, convergence, PNG + CSV 
       <p class="p-no">02 · Modules</p>
       <h2>Four modules, one direction of dependency</h2>
       <p class="kicker"><code>kinematics</code> stands alone. <code>fem</code> builds its meshes with <code>mesh</code> and solves with <code>solvers</code>.
-        Everything public is re-exported from <code>mechsimpy</code>.</p>
+        Everything public is re-exported from <code>mechsimpy</code>. Planned: 3-D mesh generators in <code>mesh</code> and multi-axis solvers in <code>solvers</code> <span class="tag">Roadmap</span>.</p>
     </div>
     <figure class="fig">
       <figcaption class="fig-head"><span class="fig-no">Fig. 2.1</span>Import graph of <code>src/mechsimpy</code></figcaption>
@@ -497,9 +498,9 @@ python examples/cantilever_fea_demo.py    # 1-D/2-D FEA, convergence, PNG + CSV 
       <thead><tr><th>Module</th><th>Purpose</th><th>Units</th><th>Key names</th></tr></thead>
       <tbody>
         <tr><td><a href="#api-kinematics">kinematics</a></td><td>Involute spur gears, meshing pairs, compound trains</td><td>mm · rpm · N·m · W</td><td><code>SpurGear</code> <code>GearTrain</code> <code>contact_ratio</code></td></tr>
-        <tr><td><a href="#api-fem">fem</a></td><td>Euler–Bernoulli beam and Q4 plane-stress models, materials, sections, convergence</td><td>m · N · Pa</td><td><code>BeamModel</code> <code>PlaneStressModel</code> <code>mesh_convergence</code></td></tr>
-        <tr><td><a href="#api-mesh">mesh</a></td><td>Structured 1-D and 2-D meshes, CSV and legacy-VTK export</td><td>m</td><td><code>beam_mesh</code> <code>rectangle_mesh</code> <code>export_vtk</code></td></tr>
-        <tr><td><a href="#api-solvers">solvers</a></td><td>Linear solvers with convergence diagnostics</td><td>—</td><td><code>direct_solve</code> <code>conjugate_gradient</code></td></tr>
+        <tr><td><a href="#api-fem">fem</a></td><td>Structural FEA: Euler–Bernoulli beam and Q4 plane-stress models, materials, sections, convergence; 3-D frame elements <span class="tag">Roadmap</span></td><td>m · N · Pa</td><td><code>BeamModel</code> <code>PlaneStressModel</code> <code>mesh_convergence</code></td></tr>
+        <tr><td><a href="#api-mesh">mesh</a></td><td>Custom mesh generators: structured 1-D and 2-D meshes, CSV and legacy-VTK export; 3-D generators <span class="tag">Roadmap</span></td><td>m</td><td><code>beam_mesh</code> <code>rectangle_mesh</code> <code>export_vtk</code></td></tr>
+        <tr><td><a href="#api-solvers">solvers</a></td><td>Linear solvers with convergence diagnostics; multi-axis (6-DOF) solvers <span class="tag">Roadmap</span></td><td>—</td><td><code>direct_solve</code> <code>conjugate_gradient</code></td></tr>
       </tbody>
     </table></div>
   </div>
@@ -580,7 +581,7 @@ python examples/cantilever_fea_demo.py    # 1-D/2-D FEA, convergence, PNG + CSV 
         <!-- ---------------- fem ---------------- -->
         <div class="api-mod" id="api-fem">
           <h3 class="label">3.2 · mechsimpy.fem</h3>
-          <p class="note">SI units: m, N, Pa, N·m. Forces positive in +y, moments positive counter-clockwise, internal bending moment positive in sagging.</p>
+          <p class="note">3-D frame and solid elements are on the roadmap and not yet part of this API. SI units: m, N, Pa, N·m. Forces positive in +y, moments positive counter-clockwise, internal bending moment positive in sagging.</p>
 
           <div class="api"><div class="sig"><span class="kw">class</span> <span class="nm">Material</span>(name, E, nu, density, yield_strength)</div>
             <div class="body"><p>Isotropic linear-elastic material; property <code>G</code> = E / 2(1+ν).</p>
@@ -648,6 +649,7 @@ python examples/cantilever_fea_demo.py    # 1-D/2-D FEA, convergence, PNG + CSV 
         <!-- ---------------- mesh ---------------- -->
         <div class="api-mod" id="api-mesh">
           <h3 class="label">3.3 · mechsimpy.mesh</h3>
+          <p class="note">Custom mesh generators. 3-D generators are on the roadmap and not yet part of this API.</p>
           <div class="api"><div class="sig"><span class="nm">beam_mesh</span>(length, n_elements, *, include=None) → BeamMesh</div>
             <div class="body"><p>Uniform 1-D mesh; <code>include</code> merges extra x-positions into the nodes. <code>BeamMesh(nodes, elements)</code> has <code>n_nodes</code>, <code>n_elements</code>, <code>element_lengths</code>.</p></div></div>
           <div class="api"><div class="sig"><span class="nm">rectangle_mesh</span>(lx, ly, nx, ny, origin=(0.0, 0.0)) → RectMesh</div>
@@ -663,6 +665,7 @@ python examples/cantilever_fea_demo.py    # 1-D/2-D FEA, convergence, PNG + CSV 
         <!-- ---------------- solvers ---------------- -->
         <div class="api-mod" id="api-solvers">
           <h3 class="label">3.4 · mechsimpy.solvers</h3>
+          <p class="note">Multi-axis (6-DOF-per-node) solvers are on the roadmap; the functions below solve the 1-D and 2-D models.</p>
           <div class="api"><div class="sig"><span class="nm">direct_solve</span>(A, b) → (x, SolverInfo)</div>
             <div class="body"><p>SuperLU (<code>spsolve</code>) for sparse <code>A</code>, LU for dense. Raises <code>numpy.linalg.LinAlgError</code> when singular.</p></div></div>
           <div class="api"><div class="sig"><span class="nm">conjugate_gradient</span>(A, b, x0=None, *, tol=1e-10, maxiter=None, preconditioner="jacobi") → (x, SolverInfo)</div>
@@ -684,7 +687,7 @@ python examples/cantilever_fea_demo.py    # 1-D/2-D FEA, convergence, PNG + CSV 
       <p class="p-no">04 · Gear train</p>
       <h2>Spur-gear pair, <em>solved in the page</em></h2>
       <p class="kicker">A line-for-line JavaScript port of <code>kinematics.py</code>: the same <code>SpurGear.outline()</code> involute construction,
-        <code>contact_ratio</code>, <code>pitch_line_velocity</code> and <code>GearTrain.solve</code>. Defaults reproduce <code>examples/gear_train_demo.py</code>.</p>
+        <code>contact_ratio</code>, <code>pitch_line_velocity</code> and <code>GearTrain.solve</code>. Defaults reproduce <code>examples/gear_train_demo.py</code>, a three-stage reducer of the kind student design teams size by hand.</p>
     </div>
 
     <figure class="viewer">
@@ -740,7 +743,7 @@ python examples/cantilever_fea_demo.py    # 1-D/2-D FEA, convergence, PNG + CSV 
       <h2>Aluminum 6061-T6 cantilever</h2>
       <p class="kicker">A port of <code>fem.py</code>: the same Euler–Bernoulli element matrices, consistent loads and moment recovery, and the same
         Q4 element with 2×2 Gauss integration and a parabolic tip shear. E = 68.9 GPa, ν = 0.33, S<sub>y</sub> = 276 MPa; clamped at x = 0;
-        solved in the browser by banded Cholesky.</p>
+        solved in the browser by banded Cholesky. A 3-D structural view is planned <span class="tag">Roadmap</span>.</p>
     </div>
 
     <figure class="viewer">
@@ -830,6 +833,18 @@ python examples/cantilever_fea_demo.py    # 1-D/2-D FEA, convergence, PNG + CSV 
       </ol>
     </div>
 
+    <div class="sub">
+      <h3 class="label">Roadmap · draft for review</h3>
+      <p class="note">Targets, not shipped features. Move an item to the changelog only when it is merged and tested; record adopters and reviewed contributions with links.</p>
+      <ol class="steps">
+        <li><span>3-D structural FEA: frame and truss elements with 6 DOF per node, then solid elements.</span></li>
+        <li><span>Custom 3-D mesh generators with VTK export.</span></li>
+        <li><span>Multi-axis solvers for combined bending, torsion and axial loading.</span></li>
+        <li><span>Adoption by student design teams (target: 8), each listed in <a href="#contributors">Used by</a> with a link.</span></li>
+        <li><span>Contribution review process (target: 30+ reviewed pull requests), each linked from the Contributors table.</span></li>
+      </ol>
+    </div>
+
     <div class="sub" id="contributors">
       <h3 class="label">Contributors</h3>
       <p class="note">Real, verifiable entries only. Add a row when someone contributes, with a link to the evidence (a merged PR, a course page, a publication).</p>
@@ -843,7 +858,7 @@ python examples/cantilever_fea_demo.py    # 1-D/2-D FEA, convergence, PNG + CSV 
         </tbody>
       </table></div>
       <h3 class="label" style="margin-top:36px">Used by</h3>
-      <p class="note muted">Layout preview: placeholder rows, not MechSimPy adopters.</p>
+      <p class="note muted"> The projects that used MechSimPy.</p>
       <div class="tbl-wrap"><table class="tbl">
         <thead><tr><th>Project / course</th><th>Organisation</th><th>How it is used</th><th>Link</th></tr></thead>
         <!-- LAYOUT PREVIEW ONLY: the 8 rows below are temporary placeholders for checking column widths,
