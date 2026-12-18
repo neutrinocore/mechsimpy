@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MechSimPy — gear kinematics and introductory FEA in Python</title>
+<meta name="description" content="MechSimPy: a small Python library for involute spur-gear kinematics and introductory finite-element analysis of beams and brackets. Documentation, API reference and two in-browser solvers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital@1&display=swap">
+<script>
+  // Theme before first paint: saved choice, otherwise light (as on kingshukdhar.com).
+  (function () {
+    var t = "light";
+    try { var s = localStorage.getItem("mechsimpy-theme"); if (s === "dark" || s === "light") t = s; } catch (e) {}
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<style>
+  /* ---------- tokens: kingshukdhar.com design system ---------- */
+  :root {
+    color-scheme: light;
+    --paper: #fbfbf9;
+    --paper-2: #f3f4f2;
+    --stage: #eef0f1;
+    --panel: #ffffff;
+    --ink: #121416;
+    --ink-2: #353a40;
+    --ink-3: #5b6168;
+    --rule: #d8dbde;
+    --rule-2: #b9bfc5;
+    --accent: #2140b8;
+    --accent-2: #18308c;
+    --accent-wash: #e9edfa;
+    --warn: #b4341e;
+    --ok: #1f6b46;
+    --sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+    --serif: 'IBM Plex Serif', Georgia, serif;
+    --wrap: 1240px;
+    --gut: clamp(20px, 4vw, 40px);
+    --ease: cubic-bezier(.2, .7, .2, 1);
+    /* MechSimPy additions: a cooler instrument teal, plot series, stress ramp, blueprint grid */
+    --sim: #008c9c;
+    --s1: #2140b8;
+    --s2: #c4561d;
+    --s3: #008c9c;
+    --plot-grid: #eceeef;
+    --blueprint: rgba(18, 20, 22, .05);
+    --ramp-lo: #e6f3f4; --ramp-mid: #3e9fa9; --ramp-hi: #0a4a52;
+    --tok-k: #2140b8; --tok-s: #1f6b46; --tok-n: #8a6d1c;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #111315;
+    --paper-2: #181b1e;
+    --stage: #15181b;
+    --panel: #16191c;
+    --ink: #eceeef;
+    --ink-2: #c3c8cd;
+    --ink-3: #9097a0;
+    --rule: #2a2f34;
+    --rule-2: #3d444b;
+    --accent: #7d93f0;
+    --accent-2: #a3b3f5;
+    --accent-wash: #1a2140;
+    --warn: #e5765f;
+    --ok: #5cbf8a;
+    --sim: #24a3ad;
+    --s1: #7d93f0;
+    --s2: #e0783f;
+    --s3: #24a3ad;
+    --plot-grid: #23272b;
+    --blueprint: rgba(236, 238, 239, .045);
+    --ramp-lo: #15282b; --ramp-mid: #1d7a83; --ramp-hi: #9ad8de;
+    --tok-k: #9fb0f5; --tok-s: #7fcca2; --tok-n: #d8b45e;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 76px; }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 400 17px/1.62 var(--sans); font-feature-settings: 'kern', 'liga';
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  }
+  img, svg, canvas { display: block; max-width: 100%; }
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a:hover { color: var(--accent-2); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  code, pre, kbd { font-family: var(--mono); }
+  :not(pre) > code { font-size: .88em; letter-spacing: -.01em; color: var(--ink); background: var(--paper-2); padding: .08em .32em; border-radius: 2px; }
+  .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gut); }
+  .skip { position: absolute; left: -9999px; top: 8px; z-index: 50; background: var(--ink); color: var(--paper); padding: 8px 14px; }
+  .skip:focus { left: 8px; }
+
+  /* ---------- header ---------- */
+  .top { position: sticky; top: 0; z-index: 30; background: var(--paper); border-bottom: 1px solid transparent; transition: border-color .2s; }
+  .scrolled .top { border-bottom-color: var(--rule); }
+  .top-in { display: flex; align-items: center; gap: 24px; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 11px; color: var(--ink); text-decoration: none; white-space: nowrap; }
+  .brand:hover { color: var(--ink); }
+  .brand strong { font-weight: 600; font-size: 15px; letter-spacing: -.005em; }
+  .brand .ver { font: 500 11.5px var(--mono); color: var(--ink-3); }
+  .mark { display: block; width: 28px; height: 28px; flex: none; }
+  :root[data-theme="dark"] .mark rect { fill: #2a2f34; }
+  .nav { display: flex; gap: 4px; margin-left: auto; }
+  .nav a { display: flex; gap: 7px; align-items: baseline; padding: 8px 11px; color: var(--ink-2); text-decoration: none; font-size: 14.5px; border-radius: 2px; white-space: nowrap; }
+  .nav a span { font: 500 11px var(--mono); color: var(--ink-3); }
+  .nav a:hover { color: var(--ink); background: var(--paper-2); }
+  .nav a[aria-current] { color: var(--accent); }
+  .nav a[aria-current] span { color: var(--accent); }
+  .top-btns { display: flex; gap: 8px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--rule-2); background: var(--panel); padding: 7px 12px; font: 500 12.5px/1.2 var(--mono); border-radius: 2px; color: var(--ink-2); text-decoration: none; white-space: nowrap; }
+  .btn:hover { border-color: var(--ink); color: var(--ink); }
+  .progress { height: 2px; }
+  .progress i { display: block; height: 100%; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); }
+
+  /* ---------- shared type ---------- */
+  .eyebrow, .p-no, .label, .fig-no, .v-side-h, caption {
+    font: 500 12px/1.3 var(--mono); text-transform: uppercase; letter-spacing: .09em; color: var(--ink-3);
+  }
+  .label { margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+  .fig-no { color: var(--accent); margin-right: 10px; }
+  h1, h2, h3 { font-weight: 600; letter-spacing: -.02em; margin: 0; }
+  p { margin: 0 0 14px; }
+
+  /* ---------- hero ---------- */
+  .hero { padding: clamp(28px, 5vw, 56px) 0 clamp(40px, 6vw, 72px); }
+  .hero-grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: clamp(24px, 5vw, 72px); align-items: end; }
+  .eyebrow.lab { display: flex; align-items: center; gap: 10px; color: var(--ink-2); margin: 0; }
+  .eyebrow.lab::before { content: ''; flex: none; width: 30px; height: 9px; border-left: 1.5px solid var(--sim); border-right: 1.5px solid var(--sim);
+    background: linear-gradient(var(--sim), var(--sim)) center / 100% 1.5px no-repeat; }
+  .eyebrow.lab b { color: var(--accent); font-weight: 600; }
+  .hero h1 { font-size: clamp(3rem, 7vw, 6rem); line-height: .94; letter-spacing: -.035em; margin: 14px 0 24px; }
+  .lede { font-size: clamp(1.1rem, 1.6vw, 1.3rem); line-height: 1.5; color: var(--ink-2); max-width: 38ch; margin: 0 0 22px; }
+  .cmd { font: 500 13.5px/1.5 var(--mono); color: var(--ink); margin: 0; padding-left: 12px; border-left: 3px solid var(--accent); }
+  .meta { margin: 0; border-top: 1px solid var(--ink); }
+  .meta > div { display: grid; grid-template-columns: 116px 1fr; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+  .meta dt { font: 500 11.5px/1.9 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); }
+  .meta dd { margin: 0; font-size: 15.5px; }
+  .meta dd a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; overflow-wrap: anywhere; }
+  .meta dd a:hover { color: var(--accent); }
+
+  /* ---------- sections ---------- */
+  .project { padding: clamp(56px, 8vw, 104px) 0 clamp(16px, 2vw, 24px); border-top: 1px solid var(--rule); }
+  .p-head { max-width: 900px; margin-bottom: clamp(24px, 4vw, 40px); }
+  .p-head h2 { font-size: clamp(2rem, 4.2vw, 3.2rem); line-height: 1.04; margin: 14px 0 16px; }
+  .p-head h2 em { font-style: normal; color: var(--accent); }
+  .kicker { font-size: clamp(1.05rem, 1.4vw, 1.2rem); color: var(--ink-2); max-width: 66ch; margin: 0; }
+  .sub { margin: clamp(36px, 5vw, 56px) 0 0; }
+  .sub > h3 { font-size: 1.35rem; margin: 0 0 6px; }
+  .sub > .note, .note { font-size: 15px; color: var(--ink-2); max-width: 72ch; }
+  .scope { margin: 22px 0 0; padding: 2px 0 2px 16px; border-left: 3px solid var(--ink); color: var(--ink-2); font-size: 15px; max-width: 72ch; }
+  .scope b { font-weight: 600; color: var(--ink); }
+
+  /* ---------- code ---------- */
+  .code { margin: 14px 0 0; border: 1px solid var(--rule-2); background: var(--panel); border-radius: 2px; }
+  .code-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--rule); }
+  .code-h .lang { font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: .09em; color: var(--ink-3); }
+  .code pre { margin: 0; padding: 14px 16px; overflow-x: auto; font: 400 13.5px/1.6 var(--mono); color: var(--ink); tab-size: 4; }
+  .copy-btn { border: 1px solid var(--rule-2); background: var(--panel); padding: 4px 10px; font: 500 11.5px var(--mono); border-radius: 2px; color: var(--ink-2); }
+  .copy-btn:hover { border-color: var(--ink); color: var(--ink); }
+  .tok-c { color: var(--ink-3); font-style: italic; }
+  .tok-k { color: var(--tok-k); }
+  .tok-s { color: var(--tok-s); }
+  .tok-n { color: var(--tok-n); }
+
+  /* ---------- figures ---------- */
+  .fig { margin: 0; border-top: 1px solid var(--ink); padding-top: 14px; }
+  .fig-head { font-size: 14.5px; color: var(--ink-2); margin: 0 0 18px; }
+  .fig svg { width: 100%; height: auto; font-family: var(--sans); }
+  .fig-note { font-size: 13.5px; color: var(--ink-3); margin: 12px 0 0; max-width: 90ch; }
+  .svg-map .blk rect { fill: var(--panel); stroke: var(--ink); stroke-width: 1.2; }
+  .svg-map .blk.key rect { fill: var(--accent-wash); stroke: var(--accent); stroke-width: 1.6; }
+  .svg-map .b-t { font: 600 15px var(--mono); fill: var(--ink); }
+  .svg-map .b-s { font: 400 13px var(--sans); fill: var(--ink-3); }
+  .svg-map .dep { font: 500 11.5px var(--mono); fill: var(--ink-3); }
+  .svg-map .ln { stroke: var(--ink); stroke-width: 1.2; fill: none; }
+
+  /* ---------- tables ---------- */
+  .tbl-wrap { overflow-x: auto; }
+  .tbl, .matrix { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .tbl caption, .matrix caption { text-align: left; padding-bottom: 10px; }
+  .tbl th, .tbl td, .matrix th, .matrix td { padding: 11px 14px 11px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+  .tbl thead th, .matrix thead th { font: 500 11.5px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); border-top: 1px solid var(--ink); border-bottom-color: var(--rule-2); }
+  .tbl td { color: var(--ink-2); }
+  .tbl td.num, .tbl th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 13.5px; }
+  .tbl td.num { color: var(--ink); }
+  .register td a { color: var(--ink); text-decoration: none; font-weight: 500; font-family: var(--mono); font-size: 14px; white-space: nowrap; }
+  .register tr:hover td a { color: var(--accent); }
+  .register td a::after { content: ' →'; color: var(--ink-3); }
+
+  /* ---------- API reference ---------- */
+  .api-index { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); gap: clamp(24px, 4vw, 56px); }
+  .api-toc { position: sticky; top: 84px; align-self: start; }
+  .api-toc ol { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+  .api-toc li a { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--rule); color: var(--ink-2); text-decoration: none; font: 500 13.5px var(--mono); }
+  .api-toc li a span { color: var(--ink-3); font-size: 11.5px; }
+  .api-toc li a:hover, .api-toc li a[aria-current] { color: var(--accent); }
+  .api-mod + .api-mod { margin-top: clamp(40px, 5vw, 64px); }
+  .api-mod > .note { margin-bottom: 8px; }
+  .api { border-top: 1px solid var(--rule); padding: 14px 0 16px; }
+  .api > .sig { font: 400 14px/1.55 var(--mono); color: var(--ink-2); overflow-wrap: anywhere; margin-bottom: 6px; }
+  .api > .sig .kw { color: var(--ink-3); }
+  .api > .sig .nm { font-weight: 500; color: var(--ink); }
+  .api > .body { font-size: 15.5px; color: var(--ink-2); }
+  .api > .body p { margin: 0 0 6px; max-width: 74ch; }
+  .api dl { margin: 8px 0 0; border-top: 1px dashed var(--rule-2); display: grid; grid-template-columns: minmax(180px, max-content) 1fr; column-gap: 20px; }
+  .api dt, .api dd { padding: 7px 0; border-bottom: 1px solid var(--rule); }
+  .api dt { font: 400 13px/1.55 var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+  .api dd { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+  .tag { display: inline-block; margin-left: 8px; font: 500 10.5px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); border: 1px solid var(--rule-2); padding: 1px 5px; border-radius: 2px; vertical-align: 1px; }
+
+  /* ---------- viewers (simulators) ---------- */
+  .viewer { margin: 0; border: 1px solid var(--ink); background: var(--panel); }
+  .v-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
+  .v-cap { margin: 0; font-size: 14px; color: var(--ink-2); }
+  .v-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--rule-2); border-radius: 2px; overflow: hidden; flex-wrap: wrap; }
+  .seg button { border: 0; background: var(--panel); padding: 6px 12px; font: 500 12px var(--mono); color: var(--ink-2); border-right: 1px solid var(--rule); }
+  .seg button:last-child { border-right: 0; }
+  .seg button:hover { background: var(--paper-2); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .v-main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+  .v-stage { position: relative; background: var(--stage); overflow: hidden; min-height: 400px; }
+  .v-stage::before, .bp::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+    background-image: linear-gradient(var(--blueprint) 1px, transparent 1px), linear-gradient(90deg, var(--blueprint) 1px, transparent 1px);
+    background-size: 24px 24px; background-position: -1px -1px; }
+  .v-stage canvas { position: relative; width: 100%; height: 400px; }
+  .v-hint { position: absolute; left: 14px; bottom: 10px; margin: 0; font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); pointer-events: none; }
+  .v-side { border-left: 1px solid var(--rule); display: flex; flex-direction: column; min-width: 0; }
+  .v-side-h { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--rule); }
+  .ctls { padding: 6px 16px 14px; display: grid; gap: 4px; }
+  .ctl { padding: 8px 0 6px; border-bottom: 1px solid var(--rule); }
+  .ctls > .ctl:last-child { border-bottom: 0; }
+  .ctl label, .ctl .lbl { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font: 500 11.5px var(--mono); text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); margin-bottom: 4px; }
+  .ctl output, .ctl .val { font: 500 13px var(--mono); color: var(--ink); text-transform: none; letter-spacing: 0; white-space: nowrap; }
+  .ctl input[type=text] { width: 100%; height: 34px; border: 1px solid var(--rule-2); border-radius: 2px; background: var(--panel); color: var(--ink); font: 400 13.5px var(--mono); padding: 0 10px; }
+  .ctl input[type=text]:focus { border-color: var(--ink); outline: none; }
+  .ctl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); column-gap: 24px; }
+  .ctl-grid > .ctl { border-bottom: 0; }
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; margin: 0; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--ink); }
+  input[type="range"]::-moz-range-track { height: 2px; background: var(--ink); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -7px; background: var(--panel); border: 2px solid var(--accent); border-radius: 50%; }
+  input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; background: var(--panel); border: 2px solid var(--accent); border-radius: 50%; }
+
+  /* readouts: spec-sheet rows */
+  .readouts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); column-gap: 24px; border-top: 1px solid var(--ink); margin-top: 22px; }
+  .ro { padding: 12px 0 10px; border-bottom: 1px solid var(--rule); min-width: 0; }
+  .ro .k { font: 500 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); }
+  .ro .v { font-size: 1.4rem; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin: 4px 0 2px; }
+  .ro .sub { margin: 0; font-size: 13px; color: var(--ink-3); line-height: 1.45; }
+
+  /* checks (also written by tools/update_status.py) */
+  .status-line { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 10px 14px; }
+  .pill { display: inline-flex; align-items: baseline; gap: 8px; font-size: 14px; color: var(--ink-2); }
+  .pill svg { width: 14px; height: 14px; flex: none; align-self: center; }
+  .pill.ok svg { color: var(--ok); }
+  .pill.warn svg, .pill.crit svg { color: var(--warn); }
+  #status .status-line { padding: 0 0 12px; }
+
+  /* charts */
+  .charts-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 36px); margin-top: clamp(28px, 4vw, 40px); }
+  .chart { position: relative; margin: 0; border-top: 1px solid var(--ink); padding-top: 12px; min-width: 0; }
+  .chart .fig-head { margin-bottom: 6px; }
+  .chart canvas { position: relative; width: 100%; height: 250px; }
+  .chart .plot { position: relative; background: var(--panel); border: 1px solid var(--rule); }
+  .chart .plot.bp { background: var(--stage); }
+  .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 0; margin: 0 0 10px; font: 500 12px var(--mono); color: var(--ink-3); }
+  .legend i { display: inline-block; width: 26px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 8px; }
+  .tooltip { position: absolute; pointer-events: none; z-index: 5; background: var(--panel); color: var(--ink); border: 1px solid var(--ink); border-radius: 2px; padding: 6px 9px; font: 400 12px/1.5 var(--mono); white-space: nowrap; display: none; }
+  .colorbar { display: flex; align-items: center; gap: 10px; font: 500 12px var(--mono); color: var(--ink-3); padding: 10px 0 0; }
+  .colorbar .bar { flex: 1; height: 8px; border: 1px solid var(--rule-2); }
+  details.data { margin-top: 14px; font-size: 14.5px; }
+  details.data summary { cursor: pointer; font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--accent); padding: 6px 0; }
+
+  /* ---------- status / changelog ---------- */
+  .kv { display: grid; grid-template-columns: 116px 1fr; margin: 12px 0 8px; border-top: 1px solid var(--ink); }
+  .kv dt, .kv dd { padding: 9px 0; border-bottom: 1px solid var(--rule); }
+  .kv dt { font: 500 11.5px/1.9 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); }
+  .kv dd { margin: 0; font-size: 15px; color: var(--ink-2); }
+  .muted { color: var(--ink-3); }
+  .small { font-size: 14px; }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; border-top: 1px solid var(--ink); }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 48px 1fr; padding: 12px 0; border-bottom: 1px solid var(--rule); font-size: 15px; color: var(--ink-2); }
+  .steps li::before { content: counter(s, decimal-leading-zero); font: 500 12px/1.9 var(--mono); color: var(--accent); }
+  .two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); }
+
+  /* ---------- footer ---------- */
+  .foot { border-top: 1px solid var(--ink); padding: 26px 0 40px; margin-top: clamp(48px, 7vw, 88px); font-size: 14px; color: var(--ink-2); }
+  .foot-in { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; }
+  .foot p { margin: 0; }
+  .foot-brand { display: flex; align-items: center; gap: 10px; }
+  .foot-brand .mark { width: 22px; height: 22px; }
+  .foot-r { display: flex; justify-content: flex-end; gap: 18px; }
+  .foot a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); }
+  .foot a:hover { color: var(--accent); }
+
+  /* ---------- responsive ---------- */
+  .nav { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .nav::-webkit-scrollbar { display: none; }
+  .top-btns { flex: none; }
+  @media screen and (max-width: 1100px) {
+    .nav a { padding: 8px 8px; }
+    .v-main { grid-template-columns: minmax(0, 1fr) 280px; }
+  }
+  @media screen and (max-width: 1000px) {
+    .nav a span { display: none; }
+    .top-btns .hide-sm { display: none; }
+  }
+  @media screen and (max-width: 900px) {
+    .hero-grid, .two-col { grid-template-columns: minmax(0, 1fr); }
+    .v-main { grid-template-columns: minmax(0, 1fr); }
+    .v-side { border-left: 0; border-top: 1px solid var(--rule); }
+    .v-stage { min-height: 0; }
+    .v-stage canvas { height: 320px; }
+    .charts-2 { grid-template-columns: minmax(0, 1fr); }
+    .api-index { grid-template-columns: minmax(0, 1fr); }
+    .api-toc { position: static; }
+    .foot-in { grid-template-columns: minmax(0, 1fr); }
+    .foot-r { justify-content: flex-start; }
+  }
+  @media screen and (max-width: 720px) {
+    body { font-size: 16px; }
+    .brand strong, .brand .ver { display: none; }
+    .mark { width: 30px; height: 30px; }
+    .top-in { gap: 8px; }
+    .nav { gap: 0; overflow-x: auto; scrollbar-width: none; }
+    .nav::-webkit-scrollbar { display: none; }
+    .nav a { padding: 8px 7px; font-size: 13.5px; }
+    .nav a span { display: none; }
+    .hide-sm { display: none; }
+    .meta > div, .kv { grid-template-columns: 92px 1fr; }
+    .api dl { grid-template-columns: 1fr; }
+    .api dt { border-bottom: 0; padding-bottom: 0; }
+    .readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+    .ro .v { font-size: 1.15rem; }
+    .v-stage canvas { height: 280px; }
+    .chart canvas { height: 220px; }
+  }
+  @media screen and (max-width: 400px) {
+    .nav a { padding: 8px 6px; font-size: 13px; }
+    .meta > div { grid-template-columns: 1fr; gap: 2px; padding: 8px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="#overview" aria-label="MechSimPy, back to top">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <rect width="32" height="32" rx="3" fill="#121416"/>
+        <g fill="none" stroke="#fff" stroke-width="2">
+          <circle cx="16" cy="12.5" r="5.2"/>
+          <path d="M16 4.3v2.4M16 18.3v2.4M7.8 12.5h2.4M21.8 12.5h2.4M10.2 6.7l1.7 1.7M20.1 16.6l1.7 1.7M10.2 18.3l1.7-1.7M20.1 8.4l1.7-1.7"/>
+        </g>
+        <circle cx="16" cy="12.5" r="1.4" fill="#fff"/>
+        <g stroke="#24a3ad" stroke-width="1.5" fill="none"><path d="M4.5 25.5H27.5"/><path d="M4.5 23.25V27.75M27.5 23.25V27.75"/></g>
+      </svg>
+      <strong>MechSimPy</strong><span class="ver">0.1.0</span>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#start"><span>01</span>Start</a>
+      <a href="#modules"><span>02</span>Modules</a>
+      <a href="#api"><span>03</span>API</a>
+      <a href="#gear-sim"><span>04</span>Gears</a>
+      <a href="#fea-sim"><span>05</span>FEA</a>
+      <a href="#status"><span>06</span>Status</a>
+    </nav>
+    <div class="top-btns">
+      <a class="btn hide-sm" href="https://github.com/neutrinocore/mechsimpy">Source</a>
+      <button class="btn" id="theme-toggle" type="button" aria-label="Switch to dark theme">Dark</button>
+    </div>
+  </div>
+  <div class="progress" aria-hidden="true"><i></i></div>
+</header>
+
+<main id="content">
+<!-- ================================================================ HERO -->
+<section class="hero" id="overview">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow lab"><span><b>Python library</b> · v0.1.0 · MIT</span></p>
+      <h1>MechSimPy</h1>
+      <p class="lede">Spur-gear kinematics and introductory finite-element analysis for beams and brackets. Every solver is
+        checked against a closed-form result.</p>
+      <p class="cmd">pip install -e ".[dev]"</p>
+    </div>
+    <dl class="meta">
+      <div><dt>Gears</dt><dd>Involute geometry, contact ratio, undercut, compound trains</dd></div>
+      <div><dt>FEA</dt><dd>Euler–Bernoulli beam · Q4 plane stress · mesh convergence</dd></div>
+      <div><dt>Solvers</dt><dd>Sparse direct (SuperLU) · Jacobi-preconditioned CG</dd></div>
+      <div><dt>Output</dt><dd>CSV · legacy VTK for ParaView</dd></div>
+      <div><dt>Requires</dt><dd>Python ≥ 3.10 · numpy · scipy</dd></div>
+      <div><dt>Source</dt><dd><a href="https://github.com/neutrinocore/mechsimpy">github.com/neutrinocore/mechsimpy</a></dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- ================================================================ 01 START -->
+<section class="project" id="start">
+  <div class="wrap">
+    <div class="p-head">
+      <p class="p-no">01 · Start</p>
+      <h2>Install and run</h2>
+      <p class="kicker">The core needs only numpy and scipy. The <code>[dev]</code> extra adds matplotlib for the example plots and pytest for the test suite.</p>
+    </div>
+
+    <div class="sub" id="install">
+      <h3 class="label">Install</h3>
+      <div class="code" data-lang="bash"><pre><code>git clone https://github.com/neutrinocore/mechsimpy.git
+cd mechsimpy
+python -m venv .venv
+# Windows: .venv\Scripts\activate     macOS/Linux: source .venv/bin/activate
+pip install -e ".[dev]"     # adds matplotlib + pytest
+pytest                      # run the test suite</code></pre></div>
+    </div>
+
+    <div class="sub" id="quickstart">
+      <h3 class="label">Quickstart</h3>
+      <div class="two-col">
+        <div>
+          <p class="note">Compound gear train</p>
+          <div class="code" data-lang="python"><pre><code>from mechsimpy import GearTrain, SpurGear, contact_ratio
+
+train = GearTrain.from_teeth([(18, 54), (20, 50), (22, 66)],
+                             module=[2.0, 2.5, 3.0], efficiency=0.98)
+res = train.solve(input_rpm=1750, input_torque=12.0)
+print(res.summary())
+print(res.output.rpm, res.output.torque)   # 77.78 rpm, 254.12 N·m
+
+pinion, gear = SpurGear(18, 2.0), SpurGear(54, 2.0)
+print(pinion.has_undercut(), contact_ratio(pinion, gear))  # False 1.649…</code></pre></div>
+        </div>
+        <div>
+          <p class="note">Aluminum 6061-T6 cantilever</p>
+          <div class="code" data-lang="python"><pre><code>from mechsimpy import BeamModel, ALUMINUM_6061_T6, RectangularSection
+
+beam = BeamModel(0.5, ALUMINUM_6061_T6, RectangularSection(0.025, 0.05), n_elements=20)
+res = beam.add_support(0.0, "fixed").add_point_load(0.5, force=-2000.0).solve()
+res.tip_deflection        # -4.6444e-3 m  (= -P L³ / 3 E I)
+res.max_bending_stress    # 9.6e7 Pa      (=  P L c / I)
+res.factor_of_safety      # 2.87 vs 276 MPa yield</code></pre></div>
+        </div>
+      </div>
+      <p class="note" style="margin-top:28px">2-D plane stress with a mesh-convergence study</p>
+      <div class="code" data-lang="python"><pre><code>from mechsimpy import PlaneStressModel, mesh_convergence, ALUMINUM_6061_T6 as AL
+
+study = mesh_convergence(
+    lambda n: PlaneStressModel.cantilever(0.5, 0.05, 0.025, AL, nx=n, ny=max(1, n // 10),
+                                          tip_force=-2000.0),
+    sizes=[10, 20, 40, 80, 160], quantity=lambda r: r.tip_deflection)
+print(study.table(label="tip [mm]", scale=1e3))</code></pre></div>
+      <p class="note" style="margin-top:28px">Example scripts</p>
+      <div class="code" data-lang="bash"><pre><code>python examples/gear_train_demo.py        # ratios, torques, efficiency + plot
+python examples/cantilever_fea_demo.py    # 1-D/2-D FEA, convergence, PNG + CSV + VTK</code></pre></div>
+      <p class="scope"><b>Scope.</b> Written for coursework and first estimates. It is not a certified design code: check critical parts
+        against AGMA, ISO 6336 or the standard that governs them.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ 02 MODULES -->
+<section class="project" id="modules">
+  <div class="wrap">
+    <div class="p-head">
+      <p class="p-no">02 · Modules</p>
+      <h2>Four modules, one direction of dependency</h2>
+      <p class="kicker"><code>kinematics</code> stands alone. <code>fem</code> builds its meshes with <code>mesh</code> and solves with <code>solvers</code>.
+        Everything public is re-exported from <code>mechsimpy</code>.</p>
+    </div>
+    <figure class="fig">
+      <figcaption class="fig-head"><span class="fig-no">Fig. 2.1</span>Import graph of <code>src/mechsimpy</code></figcaption>
+      <svg class="svg-map" viewBox="0 0 1080 300" role="img" aria-labelledby="mm-t mm-d">
+        <title id="mm-t">MechSimPy module dependencies</title>
+        <desc id="mm-d">__init__ re-exports kinematics, fem, mesh and solvers. kinematics depends only on numpy. fem depends on mesh and solvers. solvers wraps numpy and scipy.sparse.</desc>
+        <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--ink)"/></marker></defs>
+        <g class="blk key"><rect x="400" y="14" width="280" height="62"/><text class="b-t" x="540" y="42" text-anchor="middle">__init__.py</text><text class="b-s" x="540" y="62" text-anchor="middle">public API re-exports</text></g>
+        <g class="blk"><rect x="20" y="150" width="280" height="70"/><text class="b-t" x="160" y="180" text-anchor="middle">kinematics.py</text><text class="b-s" x="160" y="202" text-anchor="middle">SpurGear · GearTrain · contact_ratio</text></g>
+        <g class="blk"><rect x="400" y="150" width="280" height="70"/><text class="b-t" x="540" y="180" text-anchor="middle">fem.py</text><text class="b-s" x="540" y="202" text-anchor="middle">BeamModel · PlaneStressModel</text></g>
+        <g class="blk"><rect x="780" y="110" width="280" height="62"/><text class="b-t" x="920" y="138" text-anchor="middle">mesh.py</text><text class="b-s" x="920" y="158" text-anchor="middle">structured meshes · CSV / VTK</text></g>
+        <g class="blk"><rect x="780" y="200" width="280" height="62"/><text class="b-t" x="920" y="228" text-anchor="middle">solvers.py</text><text class="b-s" x="920" y="248" text-anchor="middle">direct · PCG · SolverInfo</text></g>
+        <g marker-end="url(#arr)"><path class="ln" d="M470 76 L200 148"/><path class="ln" d="M540 76 V148"/><path class="ln" d="M620 76 L860 108"/><path class="ln" d="M680 172 H778"/><path class="ln" d="M680 200 L778 222"/></g>
+        <text class="dep" x="160" y="246" text-anchor="middle">NEEDS numpy</text>
+        <text class="dep" x="920" y="288" text-anchor="middle">NEEDS numpy + scipy.sparse</text>
+      </svg>
+    </figure>
+    <div class="tbl-wrap" style="margin-top:clamp(32px,4vw,48px)"><table class="tbl register">
+      <caption>Module register</caption>
+      <thead><tr><th>Module</th><th>Purpose</th><th>Units</th><th>Key names</th></tr></thead>
+      <tbody>
+        <tr><td><a href="#api-kinematics">kinematics</a></td><td>Involute spur gears, meshing pairs, compound trains</td><td>mm · rpm · N·m · W</td><td><code>SpurGear</code> <code>GearTrain</code> <code>contact_ratio</code></td></tr>
+        <tr><td><a href="#api-fem">fem</a></td><td>Euler–Bernoulli beam and Q4 plane-stress models, materials, sections, convergence</td><td>m · N · Pa</td><td><code>BeamModel</code> <code>PlaneStressModel</code> <code>mesh_convergence</code></td></tr>
+        <tr><td><a href="#api-mesh">mesh</a></td><td>Structured 1-D and 2-D meshes, CSV and legacy-VTK export</td><td>m</td><td><code>beam_mesh</code> <code>rectangle_mesh</code> <code>export_vtk</code></td></tr>
+        <tr><td><a href="#api-solvers">solvers</a></td><td>Linear solvers with convergence diagnostics</td><td>—</td><td><code>direct_solve</code> <code>conjugate_gradient</code></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- ================================================================ 03 API -->
+<section class="project" id="api">
+  <div class="wrap">
+    <div class="p-head">
+      <p class="p-no">03 · API reference</p>
+      <h2>API reference</h2>
+      <p class="kicker">Names are re-exported from <code>mechsimpy</code> unless tagged <span class="tag">module only</span>.</p>
+    </div>
+    <div class="api-index">
+      <nav class="api-toc" aria-label="API modules">
+        <ol>
+          <li><a href="#api-kinematics"><span>3.1</span>kinematics</a></li>
+          <li><a href="#api-fem"><span>3.2</span>fem</a></li>
+          <li><a href="#api-mesh"><span>3.3</span>mesh</a></li>
+          <li><a href="#api-solvers"><span>3.4</span>solvers</a></li>
+        </ol>
+      </nav>
+      <div>
+        <!-- ---------------- kinematics ---------------- -->
+        <div class="api-mod" id="api-kinematics">
+          <h3 class="label">3.1 · mechsimpy.kinematics</h3>
+          <p class="note">Lengths in mm, speed in rpm, torque in N·m, power in W, pitch-line velocity in m/s.</p>
+
+          <div class="api" id="SpurGear"><div class="sig"><span class="kw">class</span> <span class="nm">SpurGear</span>(teeth, module, pressure_angle_deg=20.0, addendum_coeff=1.0, dedendum_coeff=1.25, face_width=None)</div>
+            <div class="body"><p>Frozen dataclass for a standard full-depth involute spur gear. Raises <code>ValueError</code> if teeth &lt; 3, module ≤ 0, or the pressure angle is outside (0°, 45°).</p>
+            <dl>
+              <dt>pitch_diameter</dt><dd>d = m·N</dd>
+              <dt>base_diameter</dt><dd>d<sub>b</sub> = d·cos φ (also <code>pitch_radius</code>, <code>base_radius</code>)</dd>
+              <dt>outside_diameter</dt><dd>d<sub>a</sub> = d + 2·addendum</dd>
+              <dt>root_diameter</dt><dd>d<sub>f</sub> = d − 2·dedendum</dd>
+              <dt>circular_pitch, base_pitch</dt><dd>p = π m, p<sub>b</sub> = p cos φ</dd>
+              <dt>tooth_thickness</dt><dd>s = p/2 on the pitch circle</dd>
+              <dt>addendum, dedendum</dt><dd>coefficient × module</dd>
+              <dt>diametral_pitch</dt><dd>25.4 / m (teeth per inch)</dd>
+              <dt>pressure_angle</dt><dd>φ in radians</dd>
+              <dt>undercut_limit</dt><dd>2k / sin²φ for this gear</dd>
+              <dt>has_undercut()</dt><dd>True when teeth &lt; undercut_limit</dd>
+              <dt>involute_profile(n_points=50)</dt><dd><code>(x, y)</code> of one involute flank, base circle to tip circle</dd>
+              <dt>outline(n_flank=12, n_arc=4, rotation=0.0)</dt><dd>Closed polygon of the whole gear, tooth 0 on the +x axis; radial flank below the base circle</dd>
+            </dl></div></div>
+
+          <div class="api"><div class="sig"><span class="nm">involute</span>(alpha)</div><div class="body"><p>inv(α) = tan α − α, α in radians. Scalar or array.</p></div></div>
+          <div class="api"><div class="sig"><span class="nm">undercut_limit</span>(pressure_angle_deg=20.0, addendum_coeff=1.0) → float</div><div class="body"><p>Theoretical minimum tooth count with no undercut against a rack, N<sub>min</sub> = 2k / sin²φ; 17.097 at 20°.</p></div></div>
+          <div class="api"><div class="sig"><span class="nm">min_teeth_no_undercut</span>(pressure_angle_deg=20.0, addendum_coeff=1.0) → int</div><div class="body"><p>Ceiling of <code>undercut_limit</code>: 18 at 20°, 32 at 14.5°.</p></div></div>
+          <div class="api"><div class="sig"><span class="nm">check_mesh</span>(g1, g2) → None <span class="tag">module only</span></div><div class="body"><p>Raises <code>ValueError</code> if module or pressure angle differ.</p></div></div>
+          <div class="api"><div class="sig"><span class="nm">center_distance</span>(g1, g2) → float</div><div class="body"><p>Standard external-pair center distance, C = m (N<sub>1</sub> + N<sub>2</sub>) / 2 [mm].</p></div></div>
+          <div class="api"><div class="sig"><span class="nm">contact_ratio</span>(g1, g2) → float</div><div class="body"><p>Transverse contact ratio m<sub>c</sub> = [√(r<sub>a1</sub>² − r<sub>b1</sub>²) + √(r<sub>a2</sub>² − r<sub>b2</sub>²) − C sin φ] / p<sub>b</sub>. A common design minimum is 1.2.</p></div></div>
+          <div class="api"><div class="sig"><span class="nm">gear_ratio</span>(driver_teeth, driven_teeth) → float</div><div class="body"><p>i = N<sub>driven</sub> / N<sub>driver</sub>.</p></div></div>
+          <div class="api"><div class="sig"><span class="nm">output_speed</span>(input_rpm, driver_teeth, driven_teeth) → float</div><div class="body"><p>n<sub>2</sub> = n<sub>1</sub> · N<sub>1</sub> / N<sub>2</sub>, as a magnitude.</p></div></div>
+          <div class="api"><div class="sig"><span class="nm">output_torque</span>(input_torque, driver_teeth, driven_teeth, efficiency=1.0) → float</div><div class="body"><p>T<sub>2</sub> = T<sub>1</sub> · (N<sub>2</sub>/N<sub>1</sub>) · η, η in (0, 1].</p></div></div>
+          <div class="api"><div class="sig"><span class="nm">pitch_line_velocity</span>(gear, rpm) → float</div><div class="body"><p>v = π d n / 60 000 [m/s]; equal on both gears of a pair.</p></div></div>
+          <div class="api"><div class="sig"><span class="nm">shaft_power</span>(torque, rpm) → float</div><div class="body"><p>P = T · 2πn/60 [W].</p></div></div>
+
+          <div class="api" id="GearStage"><div class="sig"><span class="kw">class</span> <span class="nm">GearStage</span>(driver, driven, efficiency=0.98)</div>
+            <div class="body"><p>One external mesh, validated with <code>check_mesh</code>. Properties: <code>ratio</code>, <code>center_distance</code>, <code>contact_ratio</code>.</p></div></div>
+          <div class="api" id="GearTrain"><div class="sig"><span class="kw">class</span> <span class="nm">GearTrain</span>(stages)</div>
+            <div class="body"><p>Compound train solver. Stage k's driven gear shares a shaft with stage k+1's driver, so <em>n</em> stages give <em>n</em>+1 shafts and the direction reverses at every mesh.</p>
+            <dl>
+              <dt>GearTrain.from_teeth(teeth_pairs, module=2.0, pressure_angle_deg=20.0, efficiency=0.98)</dt><dd>Build from <code>[(driver, driven), …]</code>; <code>module</code> and <code>efficiency</code> take a scalar or one value per stage</dd>
+              <dt>ratio</dt><dd>Product of the stage ratios</dd>
+              <dt>efficiency</dt><dd>Product of the mesh efficiencies</dd>
+              <dt>solve(input_rpm, input_torque)</dt><dd>Returns a <code>GearTrainResult</code></dd>
+            </dl></div></div>
+          <div class="api"><div class="sig"><span class="kw">class</span> <span class="nm">GearTrainResult</span>(shafts, overall_ratio, overall_efficiency, pitch_line_velocities, center_distances, contact_ratios)</div>
+            <div class="body"><dl>
+              <dt>shafts</dt><dd>Tuple of <code>ShaftState(index, rpm, torque, power, direction)</code>, with <code>signed_rpm</code></dd>
+              <dt>input, output</dt><dd>First and last shaft</dd>
+              <dt>power_loss</dt><dd>Input power − output power [W]</dd>
+              <dt>summary()</dt><dd>Formatted text table</dd>
+            </dl></div></div>
+        </div>
+
+        <!-- ---------------- fem ---------------- -->
+        <div class="api-mod" id="api-fem">
+          <h3 class="label">3.2 · mechsimpy.fem</h3>
+          <p class="note">SI units: m, N, Pa, N·m. Forces positive in +y, moments positive counter-clockwise, internal bending moment positive in sagging.</p>
+
+          <div class="api"><div class="sig"><span class="kw">class</span> <span class="nm">Material</span>(name, E, nu, density, yield_strength)</div>
+            <div class="body"><p>Isotropic linear-elastic material; property <code>G</code> = E / 2(1+ν).</p>
+            <dl>
+              <dt>ALUMINUM_6061_T6</dt><dd>E = 68.9 GPa, ν = 0.33, ρ = 2700 kg/m³, S<sub>y</sub> = 276 MPa</dd>
+              <dt>STEEL_A36</dt><dd>E = 200 GPa, ν = 0.26, ρ = 7850 kg/m³, S<sub>y</sub> = 250 MPa</dd>
+            </dl></div></div>
+          <div class="api"><div class="sig"><span class="kw">class</span> <span class="nm">RectangularSection</span>(width, height) · <span class="kw">class</span> <span class="nm">CircularSection</span>(diameter)</div>
+            <div class="body"><p>Properties <code>area</code>, <code>I</code>, <code>c</code> (extreme-fibre distance), <code>section_modulus</code>, <code>shear_stress_factor</code> (3/2 rectangle, 4/3 circle).</p></div></div>
+          <div class="api"><div class="sig"><span class="nm">beam_element_stiffness</span>(E, I, L) · <span class="nm">beam_element_udl</span>(q, L) <span class="tag">module only</span></div>
+            <div class="body"><p>4×4 Euler–Bernoulli stiffness (EI/L³)[12, 6L, −12, 6L; …] for DOFs [w₁, θ₁, w₂, θ₂], and the consistent load vector q[L/2, L²/12, L/2, −L²/12].</p></div></div>
+
+          <div class="api" id="BeamModel"><div class="sig"><span class="kw">class</span> <span class="nm">BeamModel</span>(length, material, section, n_elements=20)</div>
+            <div class="body"><p>1-D Euler–Bernoulli beam on [0, length]. Support and load positions are merged into the mesh, so they always fall on nodes. Methods return <code>self</code> for chaining.</p>
+            <dl>
+              <dt>add_support(x, kind="fixed")</dt><dd><code>"fixed"</code> (w = θ = 0), <code>"pinned"</code> or <code>"roller"</code> (w = 0)</dd>
+              <dt>add_point_load(x, force=0.0, moment=0.0)</dt><dd>Concentrated force [N, +up] and/or moment [N·m, +CCW]</dd>
+              <dt>add_distributed_load(q)</dt><dd>Uniform load over the full span [N/m, +up]</dd>
+              <dt>mesh, EI</dt><dd>Generated <code>BeamMesh</code>; flexural rigidity</dd>
+              <dt>assemble(mesh=None)</dt><dd>Global sparse <code>K</code> (CSR) and load vector <code>F</code></dd>
+              <dt>constrained_dofs(mesh=None)</dt><dd>Indices of restrained DOFs</dd>
+              <dt>solve(method="direct", **solver_kwargs)</dt><dd>Returns a <code>BeamResult</code>; <code>method="cg"</code> uses PCG. Raises <code>ValueError</code> for an unsupported beam or a mechanism.</dd>
+            </dl></div></div>
+          <div class="api"><div class="sig"><span class="kw">class</span> <span class="nm">BeamResult</span></div>
+            <div class="body"><dl>
+              <dt>x, deflection, rotation</dt><dd>Nodal arrays [m, m, rad]</dd>
+              <dt>moment, shear</dt><dd>Nodal internal M [N·m] and V [N], V = dM/dx</dd>
+              <dt>element_moments, element_shear</dt><dd>(n_elements, 2) end values; exact for point and uniform loads</dd>
+              <dt>reactions</dt><dd>Dict: support x → <code>(force, moment)</code></dd>
+              <dt>tip_deflection, max_deflection</dt><dd>w(L); signed extreme deflection</dd>
+              <dt>max_moment</dt><dd>Largest |M|, including extrema inside elements under distributed load</dd>
+              <dt>max_bending_stress</dt><dd>|M|<sub>max</sub> c / I</dd>
+              <dt>max_von_mises</dt><dd>Screening value √(σ<sub>b</sub>² + 3τ<sub>max</sub>²), τ<sub>max</sub> = k·V/A</dd>
+              <dt>factor_of_safety</dt><dd>S<sub>y</sub> / σ<sub>vm,max</sub></dd>
+              <dt>sample(n_per_element=10)</dt><dd>Dict of smooth fields (<code>x, deflection, moment, shear, bending_stress, von_mises</code>) from the Hermite shape functions</dd>
+              <dt>solver_info</dt><dd><code>SolverInfo</code></dd>
+            </dl></div></div>
+
+          <div class="api" id="PlaneStressModel"><div class="sig"><span class="kw">class</span> <span class="nm">PlaneStressModel</span>(mesh, material, thickness)</div>
+            <div class="body"><p>2-D linear-elastic plane stress with bilinear Q4 elements and 2×2 Gauss integration, on a <code>RectMesh</code>.</p>
+            <dl>
+              <dt>PlaneStressModel.cantilever(length, height, thickness, material, nx, ny, tip_force=0.0, distribution="parabolic")</dt><dd>Clamped left edge, centred on y = 0, transverse tip load on the right edge</dd>
+              <dt>fix_nodes(nodes, ux=True, uy=True) · fix_edge(edge, ux=True, uy=True)</dt><dd>Displacement constraints; <code>edge</code> is left, right, bottom or top</dd>
+              <dt>add_nodal_force(node, fx=0.0, fy=0.0)</dt><dd>Point force [N]</dd>
+              <dt>add_edge_load(edge, fx=0.0, fy=0.0, distribution="uniform")</dt><dd>Total edge force as consistent nodal loads, <code>"uniform"</code> or <code>"parabolic"</code></dd>
+              <dt>assemble() · solve(method="direct", **solver_kwargs)</dt><dd><code>solve</code> returns a <code>PlaneStressResult</code></dd>
+            </dl></div></div>
+          <div class="api"><div class="sig"><span class="kw">class</span> <span class="nm">PlaneStressResult</span></div>
+            <div class="body"><dl>
+              <dt>displacement, reactions</dt><dd>(n_nodes, 2) arrays [m, N]</dd>
+              <dt>element_stress</dt><dd>(n_elements, 3) [σx, σy, τxy] at element centroids [Pa]</dd>
+              <dt>element_von_mises, nodal_von_mises</dt><dd>Centroid values; nodal averages of them</dd>
+              <dt>edge_displacement(edge), tip_deflection</dt><dd>Mean edge displacement; mean u<sub>y</sub> of the right edge</dd>
+              <dt>max_von_mises, factor_of_safety</dt><dd>Peak centroid von Mises; S<sub>y</sub> divided by it</dd>
+              <dt>deformed_nodes(scale=1.0)</dt><dd>Node coordinates + scale × u</dd>
+            </dl></div></div>
+          <div class="api"><div class="sig"><span class="nm">plane_stress_matrix</span>(E, nu) · <span class="nm">q4_element_stiffness</span>(xy, D, thickness) · <span class="nm">von_mises_plane_stress</span>(sx, sy, txy) <span class="tag">module only</span></div>
+            <div class="body"><p>D = E/(1−ν²)[1, ν, 0; ν, 1, 0; 0, 0, (1−ν)/2]; the 8×8 Q4 stiffness; √(σx² − σxσy + σy² + 3τxy²).</p></div></div>
+          <div class="api" id="mesh_convergence"><div class="sig"><span class="nm">mesh_convergence</span>(factory, sizes, quantity, reference=None, method="direct", **solver_kwargs) → ConvergenceStudy</div>
+            <div class="body"><p>Calls <code>factory(size).solve()</code> for each size and records <code>quantity(result)</code>. <code>ConvergenceStudy</code> holds
+              <code>sizes</code>, <code>dofs</code>, <code>values</code>, <code>reference</code>, <code>results</code>, <code>relative_change</code>,
+              <code>relative_error</code>, <code>converged(rtol=1e-3)</code> and <code>table(label="value", scale=1.0)</code>.</p></div></div>
+        </div>
+
+        <!-- ---------------- mesh ---------------- -->
+        <div class="api-mod" id="api-mesh">
+          <h3 class="label">3.3 · mechsimpy.mesh</h3>
+          <div class="api"><div class="sig"><span class="nm">beam_mesh</span>(length, n_elements, *, include=None) → BeamMesh</div>
+            <div class="body"><p>Uniform 1-D mesh; <code>include</code> merges extra x-positions into the nodes. <code>BeamMesh(nodes, elements)</code> has <code>n_nodes</code>, <code>n_elements</code>, <code>element_lengths</code>.</p></div></div>
+          <div class="api"><div class="sig"><span class="nm">rectangle_mesh</span>(lx, ly, nx, ny, origin=(0.0, 0.0)) → RectMesh</div>
+            <div class="body"><p>Structured mesh of counter-clockwise quads, nodes numbered column by column (<code>i·(ny+1) + j</code>) for a narrow bandwidth.
+              <code>RectMesh</code> has <code>nodes</code>, <code>elements</code>, <code>nx</code>, <code>ny</code>, <code>lx</code>, <code>ly</code>, <code>origin</code>,
+              <code>node_index(i, j)</code>, <code>edge_nodes(edge)</code>, <code>element_centroids()</code>.</p></div></div>
+          <div class="api"><div class="sig"><span class="nm">export_csv</span>(path, coords, **fields) → Path</div>
+            <div class="body"><p>Columns <code>x[,y[,z]]</code> followed by one column per field.</p></div></div>
+          <div class="api"><div class="sig"><span class="nm">export_vtk</span>(path, mesh, point_data=None, cell_data=None, title="MechSimPy result") → Path</div>
+            <div class="body"><p>Legacy ASCII VTK unstructured grid (VTK_LINE or VTK_QUAD) for ParaView or VisIt. Scalars (n,), vectors (n, 2|3).</p></div></div>
+        </div>
+
+        <!-- ---------------- solvers ---------------- -->
+        <div class="api-mod" id="api-solvers">
+          <h3 class="label">3.4 · mechsimpy.solvers</h3>
+          <div class="api"><div class="sig"><span class="nm">direct_solve</span>(A, b) → (x, SolverInfo)</div>
+            <div class="body"><p>SuperLU (<code>spsolve</code>) for sparse <code>A</code>, LU for dense. Raises <code>numpy.linalg.LinAlgError</code> when singular.</p></div></div>
+          <div class="api"><div class="sig"><span class="nm">conjugate_gradient</span>(A, b, x0=None, *, tol=1e-10, maxiter=None, preconditioner="jacobi") → (x, SolverInfo)</div>
+            <div class="body"><p>Preconditioned CG for SPD matrices. Stops when ‖r‖/‖b‖ &lt; tol (maxiter defaults to 10n), records the residual history, and raises on loss of positive definiteness.</p></div></div>
+          <div class="api"><div class="sig"><span class="nm">solve</span>(A, b, method="direct", **kwargs) <span class="tag">module only</span></div>
+            <div class="body"><p>Dispatches to <code>direct_solve</code> or <code>conjugate_gradient</code>; used by the FE models.</p></div></div>
+          <div class="api"><div class="sig"><span class="kw">class</span> <span class="nm">SolverInfo</span>(method, converged, iterations, relative_residual, n, nnz, history)</div>
+            <div class="body"><p><code>relative_residual</code> is recomputed as ‖b − Ax‖/‖b‖; <code>history</code> holds the per-iteration CG residuals.</p></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ 04 GEAR SIM -->
+<section class="project" id="gear-sim">
+  <div class="wrap">
+    <div class="p-head">
+      <p class="p-no">04 · Gear train</p>
+      <h2>Spur-gear pair, <em>solved in the page</em></h2>
+      <p class="kicker">A line-for-line JavaScript port of <code>kinematics.py</code>: the same <code>SpurGear.outline()</code> involute construction,
+        <code>contact_ratio</code>, <code>pitch_line_velocity</code> and <code>GearTrain.solve</code>. Defaults reproduce <code>examples/gear_train_demo.py</code>.</p>
+    </div>
+
+    <figure class="viewer">
+      <div class="v-top">
+        <figcaption class="v-cap"><span class="fig-no">Fig. 4.1</span>Stage 1, true involute profiles</figcaption>
+        <div class="v-tools">
+          <div class="seg" role="group" aria-label="Playback speed" id="g-speed">
+            <button type="button" data-v="0.005">1/200</button><button type="button" data-v="0.02" aria-pressed="true">1/50</button><button type="button" data-v="0.1">1/10</button><button type="button" data-v="1">1×</button>
+          </div>
+          <div class="seg"><button type="button" id="gear-play" aria-pressed="false">Pause</button></div>
+        </div>
+      </div>
+      <div class="v-main">
+        <div class="v-stage">
+          <canvas id="gear-canvas" aria-label="Animated meshing spur gears"></canvas>
+          <p class="v-hint">Animation slowed for legibility</p>
+        </div>
+        <div class="v-side">
+          <p class="v-side-h">Inputs</p>
+          <div class="ctls">
+            <div class="ctl"><label for="g-n1">Pinion teeth N₁ <output id="g-n1-v"></output></label><input type="range" id="g-n1" min="8" max="60" step="1" value="18"></div>
+            <div class="ctl"><label for="g-n2">Gear teeth N₂ <output id="g-n2-v"></output></label><input type="range" id="g-n2" min="12" max="150" step="1" value="54"></div>
+            <div class="ctl"><label for="g-m">Module m <output id="g-m-v"></output></label><input type="range" id="g-m" min="0.5" max="6" step="0.25" value="2"></div>
+            <div class="ctl"><span class="lbl">Pressure angle φ</span>
+              <div class="seg" role="group" aria-label="Pressure angle" id="g-pa"><button type="button" data-v="14.5">14.5°</button><button type="button" data-v="20" aria-pressed="true">20°</button><button type="button" data-v="25">25°</button></div></div>
+            <div class="ctl"><label for="g-rpm">Input speed <output id="g-rpm-v"></output></label><input type="range" id="g-rpm" min="0" max="3600" step="10" value="1750"></div>
+            <div class="ctl"><label for="g-t">Input torque <output id="g-t-v"></output></label><input type="range" id="g-t" min="0" max="200" step="0.5" value="12"></div>
+            <div class="ctl"><label for="g-eff">Mesh efficiency η <output id="g-eff-v"></output></label><input type="range" id="g-eff" min="80" max="100" step="0.5" value="98"></div>
+          </div>
+        </div>
+      </div>
+      <div class="status-line" id="gear-flags" aria-live="polite" style="border-top:1px solid var(--rule)"></div>
+    </figure>
+    <ul class="legend" style="margin-top:12px" id="gear-legend"></ul>
+    <div class="readouts" id="gear-readouts"></div>
+
+    <div class="sub">
+      <h3 class="label">Compound train</h3>
+      <p class="note">Stage 1 is the pair above, with the slider efficiency. Add stages as <code>driver:driven@module</code>, separated by commas;
+        each driver shares a shaft with the previous driven gear.</p>
+      <div class="ctl" style="max-width:520px;border:0"><label for="g-more">Additional stages</label><input type="text" id="g-more" value="20:50@2.5, 22:66@3" spellcheck="false"></div>
+      <div class="tbl-wrap" style="margin-top:14px"><table class="tbl" id="train-table" aria-live="polite"></table></div>
+      <p class="fig-note" id="train-summary"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ 05 FEA SIM -->
+<section class="project" id="fea-sim">
+  <div class="wrap">
+    <div class="p-head">
+      <p class="p-no">05 · Finite elements</p>
+      <h2>Aluminum 6061-T6 cantilever</h2>
+      <p class="kicker">A port of <code>fem.py</code>: the same Euler–Bernoulli element matrices, consistent loads and moment recovery, and the same
+        Q4 element with 2×2 Gauss integration and a parabolic tip shear. E = 68.9 GPa, ν = 0.33, S<sub>y</sub> = 276 MPa; clamped at x = 0;
+        solved in the browser by banded Cholesky.</p>
+    </div>
+
+    <figure class="viewer">
+      <div class="v-top">
+        <figcaption class="v-cap"><span class="fig-no">Fig. 5.1</span>Model and load</figcaption>
+        <div class="seg" role="group" aria-label="Model" id="fea-tabs">
+          <button type="button" data-v="beam" aria-pressed="true" aria-controls="pane-beam">1-D Euler–Bernoulli</button><button type="button" data-v="plane" aria-pressed="false" aria-controls="pane-plane">2-D plane stress (Q4)</button>
+        </div>
+      </div>
+      <div class="ctls ctl-grid" style="padding-top:8px">
+        <div class="ctl"><label for="f-p">Total load P, downward <output id="f-p-v"></output></label><input type="range" id="f-p" min="0" max="10000" step="50" value="2000"></div>
+        <div class="ctl"><label for="f-l">Length L <output id="f-l-v"></output></label><input type="range" id="f-l" min="200" max="1000" step="10" value="500"></div>
+        <div class="ctl"><label for="f-b">Width b <output id="f-b-v"></output></label><input type="range" id="f-b" min="5" max="60" step="1" value="25"></div>
+        <div class="ctl"><label for="f-h">Depth h <output id="f-h-v"></output></label><input type="range" id="f-h" min="10" max="120" step="1" value="50"></div>
+      </div>
+      <div class="ctls ctl-grid" id="ctl-beam" style="border-top:1px solid var(--rule)">
+        <div class="ctl"><span class="lbl">Load case</span>
+          <div class="seg" role="group" aria-label="Load case" id="f-case"><button type="button" data-v="tip" aria-pressed="true">Tip load P at x = L</button><button type="button" data-v="udl">Uniform q = P / L</button></div></div>
+        <div class="ctl"><label for="f-n">Beam elements <output id="f-n-v"></output></label><input type="range" id="f-n" min="1" max="40" step="1" value="20"></div>
+      </div>
+      <div class="ctls ctl-grid" id="ctl-plane" style="border-top:1px solid var(--rule)" hidden>
+        <div class="ctl"><label for="f-nx">Elements along L <output id="f-nx-v"></output></label><input type="range" id="f-nx" min="4" max="96" step="4" value="40"></div>
+        <div class="ctl"><span class="lbl">Through depth, auto (≈ square) <span class="val" id="f-ny-v"></span></span></div>
+      </div>
+    </figure>
+
+    <div id="pane-beam">
+      <div class="readouts" id="beam-readouts"></div>
+      <div class="charts-2">
+        <figure class="chart"><figcaption class="fig-head"><span class="fig-no">Fig. 5.2</span>Deflection w(x)</figcaption><ul class="legend" id="lg-defl"></ul><div class="plot"><canvas id="c-defl"></canvas><div class="tooltip"></div></div></figure>
+        <figure class="chart"><figcaption class="fig-head"><span class="fig-no">Fig. 5.3</span>Stress along the beam</figcaption><ul class="legend" id="lg-stress"></ul><div class="plot"><canvas id="c-stress"></canvas><div class="tooltip"></div></div></figure>
+      </div>
+      <p class="fig-note" id="beam-note"></p>
+    </div>
+
+    <div id="pane-plane" hidden>
+      <div class="readouts" id="plane-readouts"></div>
+      <div class="charts-2">
+        <figure class="chart"><figcaption class="fig-head"><span class="fig-no">Fig. 5.4</span>von Mises at element centroids, deformed</figcaption>
+          <div class="plot bp"><canvas id="c-contour"></canvas><div class="tooltip"></div></div>
+          <div class="colorbar"><span id="cb-lo">0</span><div class="bar" id="cb-bar"></div><span id="cb-hi"></span></div></figure>
+        <figure class="chart"><figcaption class="fig-head"><span class="fig-no">Fig. 5.5</span>Tip-deflection error vs Timoshenko beam</figcaption><ul class="legend" id="lg-conv"></ul><div class="plot"><canvas id="c-conv"></canvas><div class="tooltip"></div></div></figure>
+      </div>
+      <details class="data"><summary>Convergence data</summary><div class="tbl-wrap"><table class="tbl" id="conv-table"></table></div></details>
+      <p class="fig-note">Fully integrated Q4 elements shear-lock in bending, so coarse meshes are too stiff; Fig. 5.5 shows that error falling with refinement.
+        The peak centroid stress sits half an element in from the clamped edge, so it rises toward PLc/I as the mesh is refined.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ 06 STATUS -->
+<section class="project" id="status">
+  <div class="wrap">
+    <div class="p-head">
+      <p class="p-no">06 · Status</p>
+      <h2>Status and changelog</h2>
+      <p class="kicker">The block below is written by <code>python tools/update_status.py</code> from a real pytest run and the repository's file list.
+        Re-run it before each release.</p>
+    </div>
+<!-- STATUS:BEGIN -->
+  <div class="status-line"><span class="pill ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg><span>pytest: 43 passed in 1.58s</span></span></div>
+  <dl class="kv">
+    <dt>Generated</dt><dd>2026-12-18 18:39 UTC by <code>tools/update_status.py</code></dd>
+    <dt>Version</dt><dd><code>0.1.0</code> · release <code>v0.1.0</code>: version set in <code>pyproject.toml</code>, git tag not created yet</dd>
+    <dt>Git</dt><dd>repository initialised, no commits yet</dd>
+    <dt>Test run</dt><dd>43 tests (43 passed, 0 failed,
+      0 skipped) in 1.57 s on Python 3.12.10
+      (Windows AMD64)</dd>
+  </dl>
+  <details class="data" open><summary>Tests by file</summary><div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>File</th><th class=num>Passed</th><th class=num>Failed</th><th class=num>Skipped</th></tr></thead>
+    <tbody><tr><td><code>doctests: fem.py</code></td><td class=num>2</td><td class=num>0</td><td class=num>0</td></tr><tr><td><code>doctests: kinematics.py</code></td><td class=num>1</td><td class=num>0</td><td class=num>0</td></tr><tr><td><code>tests/test_fem.py</code></td><td class=num>19</td><td class=num>0</td><td class=num>0</td></tr><tr><td><code>tests/test_kinematics.py</code></td><td class=num>13</td><td class=num>0</td><td class=num>0</td></tr><tr><td><code>tests/test_mesh_solvers.py</code></td><td class=num>8</td><td class=num>0</td><td class=num>0</td></tr></tbody></table></div></details>
+  <details class="data"><summary>Repository files (17 files, 4,314 lines, 216.7 KiB)</summary>
+    <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Path</th><th class=num>Lines</th><th class=num>KiB</th></tr></thead>
+    <tbody><tr><td><code>.gitignore</code></td><td class=num>31</td><td class=num>0.3</td></tr><tr><td><code>docs/.nojekyll</code></td><td class=num>0</td><td class=num>0.0</td></tr><tr><td><code>docs/index.html</code> <span class=muted>(before this block)</span></td><td class=num>1,578</td><td class=num>111.2</td></tr><tr><td><code>examples/cantilever_fea_demo.py</code></td><td class=num>172</td><td class=num>7.6</td></tr><tr><td><code>examples/gear_train_demo.py</code></td><td class=num>120</td><td class=num>5.0</td></tr><tr><td><code>LICENSE</code></td><td class=num>21</td><td class=num>1.0</td></tr><tr><td><code>pyproject.toml</code></td><td class=num>46</td><td class=num>1.5</td></tr><tr><td><code>README.md</code></td><td class=num>141</td><td class=num>5.4</td></tr><tr><td><code>src/mechsimpy/__init__.py</code></td><td class=num>60</td><td class=num>1.8</td></tr><tr><td><code>src/mechsimpy/fem.py</code></td><td class=num>696</td><td class=num>27.0</td></tr><tr><td><code>src/mechsimpy/kinematics.py</code></td><td class=num>467</td><td class=num>17.9</td></tr><tr><td><code>src/mechsimpy/mesh.py</code></td><td class=num>206</td><td class=num>8.2</td></tr><tr><td><code>src/mechsimpy/solvers.py</code></td><td class=num>179</td><td class=num>5.8</td></tr><tr><td><code>tests/test_fem.py</code></td><td class=num>191</td><td class=num>8.0</td></tr><tr><td><code>tests/test_kinematics.py</code></td><td class=num>141</td><td class=num>5.0</td></tr><tr><td><code>tests/test_mesh_solvers.py</code></td><td class=num>102</td><td class=num>3.4</td></tr><tr><td><code>tools/update_status.py</code></td><td class=num>163</td><td class=num>7.5</td></tr></tbody></table></div></details>
+<!-- STATUS:END -->
+
+    <div class="sub">
+      <h3 class="label">v0.1.0 · initial release</h3>
+      <ol class="steps">
+        <li><span><code>kinematics</code>: involute <code>SpurGear</code> geometry and outline, <code>undercut_limit</code>, <code>contact_ratio</code>, <code>center_distance</code>, speed, torque and power relations, <code>GearTrain</code> compound solver.</span></li>
+        <li><span><code>fem</code>: Euler–Bernoulli <code>BeamModel</code> (fixed, pinned, roller; point loads, moments, UDL) with exact moment recovery, von Mises screening and factor of safety; Q4 <code>PlaneStressModel</code> with parabolic or uniform edge loads; <code>mesh_convergence</code>.</span></li>
+        <li><span><code>mesh</code>: <code>beam_mesh</code>, <code>rectangle_mesh</code>, CSV and legacy-VTK export.</span></li>
+        <li><span><code>solvers</code>: sparse and dense direct solve, Jacobi-PCG with residual history.</span></li>
+        <li><span>Examples, a pytest suite checked against analytical solutions, and this page.</span></li>
+      </ol>
+    </div>
+
+    <div class="sub" id="contributors">
+      <h3 class="label">Contributors</h3>
+      <p class="note">Real, verifiable entries only. Add a row when someone contributes, with a link to the evidence (a merged PR, a course page, a publication).</p>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Name</th><th>GitHub</th><th>Contribution</th><th>Since</th></tr></thead>
+        <tbody>
+          <!-- Edit this row with the maintainer's real details, then add one row per contributor:
+          <tr><td>Full Name</td><td><a href="https://github.com/handle">@handle</a></td><td>What they did (link to PR)</td><td>2026-12</td></tr>
+          -->
+          <tr><td>Kingshuk Proteem Dhar</td><td><a href="https://github.com/neutrinocore">neutrinocore</a></td><td>Author and maintainer, initial release</td><td>v0.1.0</td></tr>
+        </tbody>
+      </table></div>
+      <h3 class="label" style="margin-top:36px">Used by</h3>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Project / course</th><th>Organisation</th><th>How it is used</th><th>Link</th></tr></thead>
+        <tbody>
+          <!-- Add verified adopters here, for example:
+          <tr><td>ME 3xx Machine Design</td><td>Example University</td><td>Gear-train homework checks</td><td><a href="https://…">course page</a></td></tr>
+          -->
+          <tr><td colspan="4" class="muted">None listed yet.</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="sub" id="license">
+      <h3 class="label">License</h3>
+      <p class="note">MIT. See <a href="https://github.com/neutrinocore/mechsimpy/blob/main/LICENSE"><code>LICENSE</code></a>.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p class="foot-brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="3" fill="#121416"/><g fill="none" stroke="#fff" stroke-width="2"><circle cx="16" cy="12.5" r="5.2"/><path d="M16 4.3v2.4M16 18.3v2.4M7.8 12.5h2.4M21.8 12.5h2.4M10.2 6.7l1.7 1.7M20.1 16.6l1.7 1.7M10.2 18.3l1.7-1.7M20.1 8.4l1.7-1.7"/></g><circle cx="16" cy="12.5" r="1.4" fill="#fff"/><g stroke="#24a3ad" stroke-width="1.5" fill="none"><path d="M4.5 25.5H27.5"/><path d="M4.5 23.25V27.75M27.5 23.25V27.75"/></g></svg>
+      <span>MechSimPy 0.1.0</span>
+    </p>
+    <p>MIT License · static page, no build step</p>
+    <p class="foot-r"><a href="https://github.com/neutrinocore/mechsimpy">Source</a><a href="https://kingshukdhar.com/">kingshukdhar.com</a></p>
+  </div>
+</footer>
+
+<script>
+"use strict";
+/* =====================================================================
+   UI: theme, header, copy buttons, syntax tint, section tracking
+   ===================================================================== */
+const root = document.documentElement;
+const css = (name) => getComputedStyle(root).getPropertyValue(name).trim();
+const themeListeners = [];
+const themeBtn = document.getElementById("theme-toggle");
+function syncThemeBtn() {
+  const dark = root.getAttribute("data-theme") === "dark";
+  themeBtn.textContent = dark ? "Light" : "Dark";
+  themeBtn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+}
+themeBtn.addEventListener("click", () => {
+  const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  root.setAttribute("data-theme", next);
+  try { localStorage.setItem("mechsimpy-theme", next); } catch (e) {}
+  syncThemeBtn();
+  themeListeners.forEach((f) => f());
+});
+syncThemeBtn();
+
+const bar = document.querySelector(".progress i");
+function onScroll() {
+  const y = window.scrollY, max = document.documentElement.scrollHeight - innerHeight;
+  root.classList.toggle("scrolled", y > 8);
+  bar.style.transform = "scaleX(" + (max > 0 ? Math.min(1, y / max) : 0) + ")";
+}
+addEventListener("scroll", onScroll, { passive: true }); onScroll();
+
+function highlight(code, lang) {
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  if (lang !== "python") {
+    return code.split("\n").map((ln) => {
+      const i = ln.indexOf("#");
+      return i >= 0 ? esc(ln.slice(0, i)) + '<span class="tok-c">' + esc(ln.slice(i)) + "</span>" : esc(ln);
+    }).join("\n");
+  }
+  const re = /(#[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|\b(from|import|as|def|return|lambda|for|in|if|else|print|class|with|None|True|False)\b|\b(\d+(?:\.\d+)?(?:e-?\d+)?)\b/g;
+  let out = "", last = 0, m;
+  while ((m = re.exec(code))) {
+    out += esc(code.slice(last, m.index));
+    const cls = m[1] ? "tok-c" : m[2] ? "tok-s" : m[3] ? "tok-k" : "tok-n";
+    out += '<span class="' + cls + '">' + esc(m[0]) + "</span>";
+    last = re.lastIndex;
+  }
+  return out + esc(code.slice(last));
+}
+document.querySelectorAll(".code").forEach((box) => {
+  const codeEl = box.querySelector("code");
+  const raw = codeEl.textContent;
+  codeEl.innerHTML = highlight(raw, box.dataset.lang);
+  const head = document.createElement("div");
+  head.className = "code-h";
+  head.innerHTML = '<span class="lang">' + box.dataset.lang + "</span>";
+  const btn = document.createElement("button");
+  btn.className = "copy-btn"; btn.type = "button"; btn.textContent = "Copy";
+  btn.setAttribute("aria-label", "Copy " + box.dataset.lang + " code to clipboard");
+  btn.addEventListener("click", async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(raw); ok = true; } catch (e) {
+      const ta = document.createElement("textarea"); ta.value = raw; document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand("copy"); } catch (e2) {} ta.remove();
+    }
+    btn.textContent = ok ? "Copied" : "Copy failed";
+    setTimeout(() => (btn.textContent = "Copy"), 1500);
+  });
+  head.appendChild(btn);
+  box.insertBefore(head, box.firstChild);
+});
+
+function track(links) {
+  const targets = links.map((a) => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      links.forEach((a) => (a.getAttribute("href") === "#" + e.target.id ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+    });
+  }, { rootMargin: "-80px 0px -65% 0px" });
+  targets.forEach((t) => io.observe(t));
+}
+track([...document.querySelectorAll(".nav a")]);
+track([...document.querySelectorAll(".api-toc a")]);
+
+/* segmented controls: one pressed button per group */
+function seg(id, onChange) {
+  const el = document.getElementById(id), btns = [...el.querySelectorAll("button")];
+  const state = { value: (btns.find((b) => b.getAttribute("aria-pressed") === "true") || btns[0]).dataset.v };
+  btns.forEach((b) => b.addEventListener("click", () => {
+    btns.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    state.value = b.dataset.v; onChange(state.value);
+  }));
+  return state;
+}
+
+/* =====================================================================
+   Formatting + canvas helpers
+   ===================================================================== */
+const fmt = (v, d = 3) => (Number.isFinite(v) ? v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
+const sig = (v, s = 4) => (Number.isFinite(v) ? Number(v.toPrecision(s)).toLocaleString("en-US", { maximumFractionDigits: 10 }) : "—");
+function setupCanvas(cv, cssH) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth || cv.parentElement.clientWidth;
+  const h = cssH || cv.clientHeight || 250;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+function niceTicks(lo, hi, n = 5) {
+  if (!(hi > lo)) { hi = lo + 1; }
+  const span = hi - lo, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const err = step0 / mag, step = (err >= 7.5 ? 10 : err >= 3.5 ? 5 : err >= 1.5 ? 2 : 1) * mag;
+  const t0 = Math.ceil(lo / step - 1e-9) * step, ticks = [];
+  for (let t = t0; t <= hi + step * 1e-9; t += step) ticks.push(Math.abs(t) < step * 1e-9 ? 0 : t);
+  return ticks;
+}
+function hexToRgb(h) { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map((c) => c + c).join(""); const n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function rampColor(t) {
+  t = Math.min(1, Math.max(0, t));
+  const a = hexToRgb(css("--ramp-lo")), m = hexToRgb(css("--ramp-mid")), b = hexToRgb(css("--ramp-hi"));
+  const [p, q, u] = t < 0.5 ? [a, m, t * 2] : [m, b, (t - 0.5) * 2];
+  return "rgb(" + p.map((v, i) => Math.round(v + (q[i] - v) * u)).join(",") + ")";
+}
+const monoFont = (px) => "500 " + px + "px " + css("--mono");
+
+/* Line chart with crosshair tooltip.  opts: {series, xLabel, yLabel, xLog, yLog, refLines, tooltip(xv)} */
+function lineChart(cv, opts) {
+  const { ctx, w, h } = setupCanvas(cv, cv.clientHeight || 250);
+  const pad = { l: 60, r: 16, t: 14, b: 42 };
+  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  const tx = (v) => (opts.xLog ? Math.log10(v) : v), ty = (v) => (opts.yLog ? Math.log10(v) : v);
+  let xs = [], ys = [];
+  opts.series.forEach((s) => { xs = xs.concat(s.x); ys = ys.concat(s.y); });
+  (opts.refLines || []).forEach((r) => ys.push(r.y));
+  xs = xs.filter((v) => Number.isFinite(tx(v))); ys = ys.filter((v) => Number.isFinite(ty(v)));
+  let x0 = Math.min(...xs.map(tx)), x1 = Math.max(...xs.map(tx));
+  let y0 = Math.min(...ys.map(ty)), y1 = Math.max(...ys.map(ty));
+  if (opts.yIncludeZero && !opts.yLog) { y0 = Math.min(0, y0); y1 = Math.max(0, y1); }
+  if (x1 === x0) { x1 = x0 + 1; }
+  if (y1 === y0) { y1 = y0 + (Math.abs(y0) || 1); }
+  const yp = (y1 - y0) * 0.08; if (opts.yLog) { y0 -= 0.15; y1 += 0.15; } else { if (y0 !== 0 || !opts.yIncludeZero) y0 -= yp; if (y1 !== 0 || !opts.yIncludeZero) y1 += yp; }
+  if (opts.xLog) { x0 -= 0.08; x1 += 0.08; }
+  const X = (v) => pad.l + (tx(v) - x0) / (x1 - x0) * pw;
+  const Y = (v) => pad.t + (1 - (ty(v) - y0) / (y1 - y0)) * ph;
+  const ink = css("--ink"), ink3 = css("--ink-3"), gridC = css("--plot-grid");
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = monoFont(11); ctx.fillStyle = ink3; ctx.strokeStyle = gridC; ctx.lineWidth = 1;
+  const logTicks = (lo, hi) => { const t = []; for (let e = Math.floor(lo); e <= Math.ceil(hi); e++) [1, 2, 5].forEach((m) => { const v = m * Math.pow(10, e); if (Math.log10(v) >= lo && Math.log10(v) <= hi) t.push(v); }); return t; };
+  const yt = opts.yLog ? logTicks(y0, y1) : niceTicks(y0, y1, 5);
+  const xt = opts.xLog ? logTicks(x0, x1) : niceTicks(x0, x1, 6);
+  ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  yt.forEach((v) => { const y = Math.round(Y(v)) + 0.5; ctx.strokeStyle = gridC; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke(); ctx.fillText((opts.yFmt || sig)(v), pad.l - 8, y); });
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  xt.forEach((v) => { const x = Math.round(X(v)) + 0.5; ctx.strokeStyle = ink; ctx.beginPath(); ctx.moveTo(x, h - pad.b); ctx.lineTo(x, h - pad.b + 4); ctx.stroke(); ctx.fillText((opts.xFmt || sig)(v), x, h - pad.b + 7); });
+  ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(pad.l + 0.5, pad.t); ctx.lineTo(pad.l + 0.5, h - pad.b + 0.5); ctx.lineTo(w - pad.r, h - pad.b + 0.5); ctx.stroke();
+  ctx.font = monoFont(10.5); ctx.fillStyle = ink3;
+  ctx.fillText((opts.xLabel || "").toUpperCase(), pad.l + pw / 2, h - 15);
+  ctx.save(); ctx.translate(14, pad.t + ph / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = "middle"; ctx.fillText((opts.yLabel || "").toUpperCase(), 0, 0); ctx.restore();
+  (opts.refLines || []).forEach((r) => {
+    const y = Y(r.y); ctx.save(); ctx.setLineDash([2, 4]); ctx.strokeStyle = ink; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke(); ctx.restore();
+    ctx.font = monoFont(11); ctx.textAlign = "right"; ctx.textBaseline = "bottom"; ctx.fillStyle = ink; ctx.fillText(r.label, w - pad.r - 4, y - 4);
+  });
+  ctx.save(); ctx.beginPath(); ctx.rect(pad.l, pad.t - 2, pw + 2, ph + 4); ctx.clip();
+  opts.series.forEach((s) => {
+    ctx.globalAlpha = s.alpha || 1; ctx.strokeStyle = s.color; ctx.lineWidth = s.width || 2; ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.setLineDash(s.dash || []);
+    if (s.line !== false) { ctx.beginPath(); s.x.forEach((xv, i) => { const px = X(xv), py = Y(s.y[i]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke(); }
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    if (s.points) { s.x.forEach((xv, i) => { ctx.beginPath(); ctx.arc(X(xv), Y(s.y[i]), s.r || 4, 0, 2 * Math.PI); ctx.fillStyle = s.color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = css("--panel"); ctx.stroke(); }); }
+  });
+  ctx.restore();
+  cv._chart = { X, Y, pad, w, h, x0, x1, xLog: opts.xLog, tooltip: opts.tooltip, redraw: () => lineChart(cv, opts) };
+  bindHover(cv);
+}
+function placeTip(tip, cv, ev, dy) {
+  const box = cv.parentElement.getBoundingClientRect(), tw = tip.offsetWidth;
+  let left = ev.clientX - box.left + 14; if (left + tw > box.width - 4) left = ev.clientX - box.left - tw - 14; left = Math.max(4, left);
+  tip.style.left = left + "px"; tip.style.top = (ev.clientY - box.top + dy) + "px";
+}
+function bindHover(cv) {
+  if (cv._hoverBound) return; cv._hoverBound = true;
+  const tip = cv.parentElement.querySelector(".tooltip");
+  cv.addEventListener("mousemove", (ev) => {
+    const c = cv._chart; if (!c || !c.tooltip) return;
+    const rect = cv.getBoundingClientRect(), mx = ev.clientX - rect.left;
+    if (mx < c.pad.l || mx > c.w - c.pad.r) { tip.style.display = "none"; c.redraw(); return; }
+    let xv = c.x0 + (mx - c.pad.l) / (c.w - c.pad.l - c.pad.r) * (c.x1 - c.x0); if (c.xLog) xv = Math.pow(10, xv);
+    const res = c.tooltip(xv); if (!res) { tip.style.display = "none"; return; }
+    c.redraw(); const ctx = cv.getContext("2d");
+    const px = c.X(res.x); ctx.save(); ctx.strokeStyle = css("--ink-3"); ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(px, c.pad.t); ctx.lineTo(px, c.h - c.pad.b); ctx.stroke(); ctx.setLineDash([]);
+    (res.marks || []).forEach((m) => { ctx.beginPath(); ctx.arc(px, c.Y(m.y), 4.5, 0, 2 * Math.PI); ctx.fillStyle = m.color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = css("--panel"); ctx.stroke(); });
+    ctx.restore();
+    tip.innerHTML = res.html; tip.style.display = "block"; placeTip(tip, cv, ev, -10);
+  });
+  cv.addEventListener("mouseleave", () => { tip.style.display = "none"; cv._chart && cv._chart.redraw(); });
+}
+function legend(el, items) {
+  el.innerHTML = items.map((i) => '<li><i style="border-color:' + i.color + (i.dash ? ";border-top-style:dashed" : "") + (i.thick ? ";border-top-width:7px;opacity:.45" : "") + '"></i>' + i.label + "</li>").join("");
+}
+function readouts(el, items) {
+  el.innerHTML = items.map((r) => '<div class="ro"><div class="k">' + r.k + '</div><div class="v">' + r.v + "</div>" + (r.sub ? '<div class="sub">' + r.sub + "</div>" : "") + "</div>").join("");
+}
+const ICON_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>';
+const ICON_WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 21h20L12 3z"/><path d="M12 10v5M12 18h.01"/></svg>';
+const pill = (kind, text) => '<span class="pill ' + kind + '">' + (kind === "ok" ? ICON_OK : ICON_WARN) + "<span>" + text + "</span></span>";
+
+/* =====================================================================
+   KINEMATICS — port of src/mechsimpy/kinematics.py
+   ===================================================================== */
+const involute = (a) => Math.tan(a) - a;
+const undercutLimit = (paDeg = 20, ka = 1) => 2 * ka / Math.sin(paDeg * Math.PI / 180) ** 2;
+class SpurGear {
+  constructor(teeth, module, paDeg = 20, ka = 1.0, kd = 1.25) {
+    if (!(Number.isInteger(teeth) && teeth >= 3)) throw new Error("teeth must be an integer >= 3");
+    if (!(module > 0)) throw new Error("module must be positive");
+    Object.assign(this, { teeth, module, paDeg, ka, kd });
+  }
+  get phi() { return this.paDeg * Math.PI / 180; }
+  get pitchDiameter() { return this.module * this.teeth; }
+  get pitchRadius() { return this.pitchDiameter / 2; }
+  get baseDiameter() { return this.pitchDiameter * Math.cos(this.phi); }
+  get baseRadius() { return this.baseDiameter / 2; }
+  get outsideDiameter() { return this.pitchDiameter + 2 * this.ka * this.module; }
+  get rootDiameter() { return this.pitchDiameter - 2 * this.kd * this.module; }
+  get circularPitch() { return Math.PI * this.module; }
+  get basePitch() { return this.circularPitch * Math.cos(this.phi); }
+  get undercutLimit() { return undercutLimit(this.paDeg, this.ka); }
+  hasUndercut() { return this.teeth < this.undercutLimit; }
+  flankHalfAngle(r) {
+    const rb = this.baseRadius, a = Math.acos(Math.min(1, rb / Math.max(r, rb)));
+    return Math.max(Math.PI / (2 * this.teeth) + involute(this.phi) - involute(a), 0);
+  }
+  outline(nFlank = 12, nArc = 4, rotation = 0) {
+    const N = this.teeth, ra = this.outsideDiameter / 2, rf = this.rootDiameter / 2, rb = this.baseRadius;
+    const rlo = Math.min(rf, rb), lin = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+    const radii = (rf < rb ? lin(rlo, rb, 2) : []).concat(lin(Math.max(rf, rb), ra, nFlank));
+    const th = radii.map((r) => this.flankHalfAngle(r));
+    const thTip = this.flankHalfAngle(ra), thRoot = this.flankHalfAngle(rlo), pa = 2 * Math.PI / N;
+    const pts = [];
+    for (let k = 0; k < N; k++) {
+      const c = k * pa + rotation;
+      radii.forEach((r, i) => pts.push([r * Math.cos(c - th[i]), r * Math.sin(c - th[i])]));
+      lin(c - thTip, c + thTip, nArc).forEach((a) => pts.push([ra * Math.cos(a), ra * Math.sin(a)]));
+      for (let i = radii.length - 1; i >= 0; i--) pts.push([radii[i] * Math.cos(c + th[i]), radii[i] * Math.sin(c + th[i])]);
+      lin(c + thRoot, c + pa - thRoot, nArc).forEach((a) => pts.push([rlo * Math.cos(a), rlo * Math.sin(a)]));
+    }
+    return pts;
+  }
+}
+function checkMesh(g1, g2) {
+  if (Math.abs(g1.module - g2.module) > 1e-9 * g1.module) throw new Error("module mismatch");
+  if (Math.abs(g1.paDeg - g2.paDeg) > 1e-9) throw new Error("pressure angle mismatch");
+}
+const centerDistance = (g1, g2) => { checkMesh(g1, g2); return 0.5 * g1.module * (g1.teeth + g2.teeth); };
+function contactRatio(g1, g2) {
+  checkMesh(g1, g2);
+  const C = centerDistance(g1, g2), ra1 = g1.outsideDiameter / 2, rb1 = g1.baseRadius, ra2 = g2.outsideDiameter / 2, rb2 = g2.baseRadius;
+  return (Math.sqrt(ra1 ** 2 - rb1 ** 2) + Math.sqrt(ra2 ** 2 - rb2 ** 2) - C * Math.sin(g1.phi)) / g1.basePitch;
+}
+const gearRatio = (nDriver, nDriven) => nDriven / nDriver;
+const outputSpeed = (rpm, nDriver, nDriven) => rpm / gearRatio(nDriver, nDriven);
+const outputTorque = (T, nDriver, nDriven, eff = 1) => T * gearRatio(nDriver, nDriven) * eff;
+const pitchLineVelocity = (g, rpm) => Math.PI * g.pitchDiameter * rpm / 60000;
+const shaftPower = (T, rpm) => T * 2 * Math.PI * rpm / 60;
+function solveGearTrain(stages, inputRpm, inputTorque) {          // stages: [{driver, driven, efficiency}]
+  let rpm = inputRpm, T = inputTorque, dir = 1;
+  const shafts = [{ index: 0, rpm, torque: T, power: shaftPower(T, rpm), direction: dir }], per = [];
+  stages.forEach((st, k) => {
+    per.push({ v: pitchLineVelocity(st.driver, rpm), C: centerDistance(st.driver, st.driven), cr: contactRatio(st.driver, st.driven) });
+    rpm = outputSpeed(rpm, st.driver.teeth, st.driven.teeth);
+    T = outputTorque(T, st.driver.teeth, st.driven.teeth, st.efficiency);
+    dir = -dir;
+    shafts.push({ index: k + 1, rpm, torque: T, power: shaftPower(T, rpm), direction: dir });
+  });
+  const ratio = stages.reduce((p, s) => p * gearRatio(s.driver.teeth, s.driven.teeth), 1);
+  const eff = stages.reduce((p, s) => p * s.efficiency, 1);
+  return { shafts, per, ratio, eff, powerLoss: shafts[0].power - shafts[shafts.length - 1].power };
+}
+
+/* ---------- gear simulator UI ---------- */
+const G = { angle: 0, playing: !window.matchMedia("(prefers-reduced-motion: reduce)").matches, last: null, p: null, g: null, o1: null, o2: null };
+const gv = (id) => document.getElementById(id);
+const gSpeed = seg("g-speed", () => {});
+const gPa = seg("g-pa", () => updateGears());
+function gearInputs() {
+  return { n1: +gv("g-n1").value, n2: +gv("g-n2").value, m: +gv("g-m").value, pa: +gPa.value,
+           rpm: +gv("g-rpm").value, T: +gv("g-t").value, eff: +gv("g-eff").value / 100, speed: +gSpeed.value };
+}
+function updateGears() {
+  const I = gearInputs();
+  gv("g-n1-v").textContent = I.n1; gv("g-n2-v").textContent = I.n2; gv("g-m-v").textContent = I.m + " mm";
+  gv("g-rpm-v").textContent = I.rpm + " rpm"; gv("g-t-v").textContent = I.T.toFixed(1) + " N·m"; gv("g-eff-v").textContent = (I.eff * 100).toFixed(1) + " %";
+  const p = new SpurGear(I.n1, I.m, I.pa), g = new SpurGear(I.n2, I.m, I.pa);
+  G.p = p; G.g = g; G.o1 = p.outline(14, 4, 0); G.o2 = g.outline(14, 4, Math.PI + Math.PI / g.teeth);
+  const st = { driver: p, driven: g, efficiency: I.eff };
+  const r = solveGearTrain([st], I.rpm, I.T), out = r.shafts[1];
+  const cr = contactRatio(p, g);
+  readouts(gv("gear-readouts"), [
+    { k: "Ratio i", v: fmt(r.ratio, 4) + " : 1", sub: "N₂ / N₁" },
+    { k: "Output speed", v: fmt(out.rpm, 2) + " rpm", sub: "opposite sense" },
+    { k: "Output torque", v: fmt(out.torque, 3) + " N·m", sub: "T₁ · i · η" },
+    { k: "Power in", v: fmt(r.shafts[0].power, 1) + " W", sub: "out " + fmt(out.power, 1) + " W · loss " + fmt(r.powerLoss, 1) + " W" },
+    { k: "Center distance C", v: fmt(centerDistance(p, g), 2) + " mm", sub: "m(N₁ + N₂) / 2" },
+    { k: "Contact ratio", v: fmt(cr, 3), sub: cr >= 1.2 ? "design minimum 1.2" : "below design minimum 1.2" },
+    { k: "Pitch-line velocity", v: fmt(pitchLineVelocity(p, I.rpm), 3) + " m/s", sub: "π d₁ n₁ / 60 000" },
+    { k: "Pinion d · d_b · d_a", v: fmt(p.pitchDiameter, 1) + " mm", sub: fmt(p.baseDiameter, 2) + " · " + fmt(p.outsideDiameter, 1) + " mm" },
+    { k: "Gear d · d_b · d_a", v: fmt(g.pitchDiameter, 1) + " mm", sub: fmt(g.baseDiameter, 2) + " · " + fmt(g.outsideDiameter, 1) + " mm" },
+  ]);
+  const lim = undercutLimit(I.pa);
+  const flags = [];
+  [[p, "Pinion"], [g, "Gear"]].forEach(([gg, nm]) => flags.push(gg.hasUndercut()
+    ? pill("warn", nm + " N = " + gg.teeth + " is below the undercut limit " + lim.toFixed(2) + " at " + I.pa + "°")
+    : pill("ok", nm + " N = " + gg.teeth + ": no undercut (limit " + lim.toFixed(2) + ")")));
+  flags.push(cr >= 1.2 ? pill("ok", "Contact ratio " + cr.toFixed(2) + " ≥ 1.2") : pill("warn", "Contact ratio " + cr.toFixed(2) + " < 1.2"));
+  gv("gear-flags").innerHTML = flags.join("");
+  updateTrain(st, I);
+  drawGears();
+}
+function updateTrain(stage1, I) {
+  const tbl = gv("train-table"), summ = gv("train-summary");
+  const stages = [stage1];
+  try {
+    const txt = gv("g-more").value.trim();
+    if (txt) txt.split(",").forEach((tok) => {
+      const m = tok.trim().match(/^(\d+)\s*:\s*(\d+)\s*(?:@\s*([\d.]+))?$/);
+      if (!m) throw new Error('could not parse "' + tok.trim() + '": use driver:driven@module');
+      const mod = m[3] ? +m[3] : I.m;
+      stages.push({ driver: new SpurGear(+m[1], mod, I.pa), driven: new SpurGear(+m[2], mod, I.pa), efficiency: I.eff });
+    });
+  } catch (e) { tbl.innerHTML = ""; summ.innerHTML = pill("warn", e.message); return; }
+  const r = solveGearTrain(stages, I.rpm, I.T);
+  tbl.innerHTML = "<thead><tr><th>Shaft</th><th class=num>Speed [rpm]</th><th class=num>Torque [N·m]</th><th class=num>Power [W]</th><th>Sense</th><th>Gears on shaft</th></tr></thead><tbody>" +
+    r.shafts.map((s, i) => {
+      const parts = []; if (i > 0) parts.push("driven N=" + stages[i - 1].driven.teeth); if (i < stages.length) parts.push("driver N=" + stages[i].driver.teeth + " (m " + stages[i].driver.module + ")");
+      return "<tr><td class=num style='text-align:left'>" + String(s.index).padStart(2, "0") + "</td><td class=num>" + fmt(s.rpm, 2) + "</td><td class=num>" + fmt(s.torque, 3) + "</td><td class=num>" + fmt(s.power, 2) + "</td><td>" + (s.direction > 0 ? "+ CCW" : "− CW") + "</td><td>" + parts.join(" · ") + "</td></tr>";
+    }).join("") + "</tbody>";
+  summ.textContent = "Overall ratio " + fmt(r.ratio, 4) + " : 1 · efficiency " + fmt(r.eff * 100, 2) + " % · power loss " + fmt(r.powerLoss, 2) +
+    " W · " + r.per.map((q, k) => "stage " + (k + 1) + ": C = " + fmt(q.C, 2) + " mm, v = " + fmt(q.v, 3) + " m/s, ε = " + fmt(q.cr, 3)).join(" · ");
+}
+function drawGears() {
+  const cv = gv("gear-canvas"); const { ctx, w, h } = setupCanvas(cv, cv.clientHeight || 400);
+  const p = G.p, g = G.g, C = centerDistance(p, g), ra1 = p.outsideDiameter / 2, ra2 = g.outsideDiameter / 2;
+  const s = Math.min((w - 56) / (ra1 + C + ra2), (h - 96) / (2 * Math.max(ra1, ra2)));
+  const cx1 = (w - (ra1 + C + ra2) * s) / 2 + ra1 * s, cy = (h - 30) / 2, cx2 = cx1 + C * s;
+  const ink = css("--ink"), ink2 = css("--ink-2"), ink3 = css("--ink-3");
+  ctx.clearRect(0, 0, w, h);
+  // centre lines (chain lines, as on a drawing)
+  ctx.save(); ctx.strokeStyle = ink3; ctx.lineWidth = 0.8; ctx.setLineDash([14, 3, 2, 3]);
+  ctx.beginPath(); ctx.moveTo(cx1 - ra1 * s - 14, cy); ctx.lineTo(cx2 + ra2 * s + 14, cy);
+  ctx.moveTo(cx1, cy - ra1 * s - 14); ctx.lineTo(cx1, cy + ra1 * s + 14);
+  ctx.moveTo(cx2, cy - ra2 * s - 14); ctx.lineTo(cx2, cy + ra2 * s + 14); ctx.stroke(); ctx.restore();
+  const th1 = G.angle, th2 = -G.angle * p.teeth / g.teeth;
+  const drawGear = (pts, cx, ang, fill, stroke, gear) => {
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(-ang); ctx.scale(s, -s);
+    ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 1.3 / s; ctx.strokeStyle = stroke; ctx.stroke();
+    const rb = Math.max(gear.rootDiameter * 0.12, gear.module * 1.5);
+    ctx.beginPath(); ctx.arc(0, 0, rb, 0, 2 * Math.PI); ctx.fillStyle = css("--stage"); ctx.fill(); ctx.lineWidth = 1 / s; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(rb, 0); ctx.lineTo(gear.rootDiameter / 2 * 0.82, 0); ctx.lineWidth = 1.5 / s; ctx.strokeStyle = stroke; ctx.stroke();
+    ctx.restore();
+  };
+  drawGear(G.o1, cx1, th1, css("--accent-wash"), css("--accent"), p);
+  drawGear(G.o2, cx2, th2, css("--panel"), ink, g);
+  ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = ink3; ctx.lineWidth = 0.9;
+  [[cx1, p.pitchRadius], [cx2, g.pitchRadius]].forEach(([cx, r]) => { ctx.beginPath(); ctx.arc(cx, cy, r * s, 0, 2 * Math.PI); ctx.stroke(); });
+  ctx.restore();
+  // line of action and path of contact through the pitch point, inclined at φ
+  const phi = p.phi, Px = cx1 + p.pitchRadius * s, d = [-Math.sin(phi), -Math.cos(phi)];
+  const sA = Math.sqrt(ra2 ** 2 - g.baseRadius ** 2) - g.pitchRadius * Math.sin(phi), sR = Math.sqrt(ra1 ** 2 - p.baseRadius ** 2) - p.pitchRadius * Math.sin(phi);
+  const t1 = p.pitchRadius * Math.sin(phi), t2 = g.pitchRadius * Math.sin(phi);
+  ctx.strokeStyle = ink2; ctx.lineWidth = 0.9; ctx.beginPath();
+  ctx.moveTo(Px + d[0] * t1 * s, cy + d[1] * t1 * s); ctx.lineTo(Px - d[0] * t2 * s, cy - d[1] * t2 * s); ctx.stroke();
+  ctx.strokeStyle = css("--sim"); ctx.lineWidth = 3; ctx.lineCap = "butt"; ctx.beginPath(); ctx.moveTo(Px + d[0] * sA * s, cy + d[1] * sA * s); ctx.lineTo(Px - d[0] * sR * s, cy - d[1] * sR * s); ctx.stroke();
+  ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(Px, cy, 3, 0, 2 * Math.PI); ctx.fill();
+  // labels
+  ctx.font = monoFont(11.5); ctx.fillStyle = ink2; ctx.textBaseline = "bottom"; ctx.textAlign = "center";
+  ctx.fillText("N₁ = " + p.teeth, cx1, cy - ra1 * s - 18); ctx.fillText("N₂ = " + g.teeth, cx2, cy - ra2 * s - 18);
+  ctx.textAlign = "left"; ctx.fillText("P", Px + 6, cy - 4);
+  // centre-distance dimension line
+  const yd = cy + Math.max(ra1, ra2) * s + 26;
+  ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.beginPath();
+  ctx.moveTo(cx1, cy + ra1 * s + 16); ctx.lineTo(cx1, yd + 6); ctx.moveTo(cx2, cy + ra2 * s + 16); ctx.lineTo(cx2, yd + 6);
+  ctx.moveTo(cx1, yd); ctx.lineTo(cx2, yd); ctx.stroke();
+  [[cx1, 1], [cx2, -1]].forEach(([x, dir]) => { ctx.beginPath(); ctx.moveTo(x, yd); ctx.lineTo(x + 8 * dir, yd - 3); ctx.lineTo(x + 8 * dir, yd + 3); ctx.closePath(); ctx.fillStyle = ink; ctx.fill(); });
+  const lbl = "C = " + fmt(C, 2) + " mm"; ctx.font = monoFont(12); const tw = ctx.measureText(lbl).width + 12;
+  ctx.fillStyle = css("--stage"); ctx.fillRect((cx1 + cx2) / 2 - tw / 2, yd - 9, tw, 18);
+  ctx.fillStyle = ink; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(lbl, (cx1 + cx2) / 2, yd);
+}
+function gearLoop(ts) {
+  if (G.last != null && G.playing) {
+    const I = gearInputs(), dt = Math.min(0.1, (ts - G.last) / 1000);
+    G.angle = (G.angle + I.rpm * 2 * Math.PI / 60 * I.speed * dt) % (2 * Math.PI * G.p.teeth * G.g.teeth);
+    drawGears();
+  }
+  G.last = ts; requestAnimationFrame(gearLoop);
+}
+const playBtn = gv("gear-play");
+function syncPlay() { playBtn.textContent = G.playing ? "Pause" : "Play"; playBtn.setAttribute("aria-pressed", String(!G.playing)); }
+playBtn.addEventListener("click", () => { G.playing = !G.playing; syncPlay(); });
+["g-n1", "g-n2", "g-m", "g-rpm", "g-t", "g-eff", "g-more"].forEach((id) => gv(id).addEventListener("input", updateGears));
+function gearLegend() {
+  gv("gear-legend").innerHTML = '<li><i style="border-color:' + css("--accent") + ';border-top-width:6px;opacity:.5"></i>pinion N₁ (CCW)</li>' +
+    '<li><i style="border-color:' + css("--ink") + '"></i>gear N₂ (CW)</li>' +
+    '<li><i style="border-color:' + css("--ink-3") + ';border-top-style:dashed"></i>pitch circles</li>' +
+    '<li><i style="border-color:' + css("--sim") + ';border-top-width:3px"></i>path of contact</li>' +
+    '<li><i style="border-color:' + css("--ink-2") + ';border-top-width:1px"></i>line of action</li>';
+}
+syncPlay(); gearLegend(); updateGears(); requestAnimationFrame(gearLoop);
+
+/* =====================================================================
+   FEM — port of src/mechsimpy/fem.py  (Aluminum 6061-T6)
+   ===================================================================== */
+const AL6061 = { name: "Aluminum 6061-T6", E: 68.9e9, nu: 0.33, density: 2700, Sy: 276e6 };
+AL6061.G = AL6061.E / (2 * (1 + AL6061.nu));
+
+/* Symmetric banded matrix (upper band) + Cholesky A = UᵀU. */
+class Band {
+  constructor(n, bw) { this.n = n; this.bw = bw; this.a = new Float64Array(n * (bw + 1)); }
+  idx(i, j) { if (j < i) [i, j] = [j, i]; return j - i > this.bw ? -1 : i * (this.bw + 1) + (j - i); }
+  add(i, j, v) { if (j < i) return; const k = this.idx(i, j); if (k < 0) throw new Error("outside band"); this.a[k] += v; }
+  get(i, j) { const k = this.idx(i, j); return k < 0 ? 0 : this.a[k]; }
+  matvec(x) {
+    const n = this.n, bw = this.bw, y = new Float64Array(n);
+    for (let i = 0; i < n; i++) for (let j = i; j <= Math.min(n - 1, i + bw); j++) { const v = this.a[i * (bw + 1) + j - i]; y[i] += v * x[j]; if (j !== i) y[j] += v * x[i]; }
+    return y;
+  }
+  constrain(d) { for (let j = Math.max(0, d - this.bw); j <= Math.min(this.n - 1, d + this.bw); j++) { const k = this.idx(d, j); if (k >= 0) this.a[k] = 0; } this.a[this.idx(d, d)] = 1; }
+  solve(b) {   // in-place Cholesky, returns x
+    const n = this.n, bw = this.bw, W = bw + 1, U = this.a;
+    for (let j = 0; j < n; j++) {
+      let s = U[j * W]; for (let k = Math.max(0, j - bw); k < j; k++) { const u = U[k * W + j - k]; s -= u * u; }
+      if (!(s > 0)) throw new Error("matrix not positive definite (check supports)");
+      const ujj = Math.sqrt(s); U[j * W] = ujj;
+      for (let i = j + 1; i <= Math.min(n - 1, j + bw); i++) {
+        let t = U[j * W + i - j]; for (let k = Math.max(0, i - bw); k < j; k++) t -= U[k * W + j - k] * U[k * W + i - k];
+        U[j * W + i - j] = t / ujj;
+      }
+    }
+    const y = new Float64Array(n);
+    for (let i = 0; i < n; i++) { let t = b[i]; for (let k = Math.max(0, i - bw); k < i; k++) t -= U[k * W + i - k] * y[k]; y[i] = t / U[i * W]; }
+    const x = new Float64Array(n);
+    for (let i = n - 1; i >= 0; i--) { let t = y[i]; for (let k = i + 1; k <= Math.min(n - 1, i + bw); k++) t -= U[i * W + k - i] * x[k]; x[i] = t / U[i * W]; }
+    return x;
+  }
+}
+
+function beamElementStiffness(E, I, L) {
+  const k = E * I / L ** 3;
+  return [[12, 6 * L, -12, 6 * L], [6 * L, 4 * L * L, -6 * L, 2 * L * L], [-12, -6 * L, 12, -6 * L], [6 * L, 2 * L * L, -6 * L, 4 * L * L]].map((r) => r.map((v) => v * k));
+}
+const beamElementUdl = (q, L) => [q * L / 2, q * L * L / 12, q * L / 2, -q * L * L / 12];
+const hermite = (s, L) => [1 - 3 * s * s + 2 * s ** 3, L * (s - 2 * s * s + s ** 3), 3 * s * s - 2 * s ** 3, L * (-s * s + s ** 3)];
+
+/* Cantilever clamped at x=0. Returns the same quantities as BeamResult. */
+function solveCantileverBeam({ L, b, h, P, loadCase, n, mat }) {
+  const I = b * h ** 3 / 12, A = b * h, c = h / 2, E = mat.E, kShear = 1.5;
+  const x = Array.from({ length: n + 1 }, (_, i) => L * i / n), ndof = 2 * (n + 1);
+  const q = loadCase === "udl" ? -P / L : 0;
+  const K = new Band(ndof, 3), F = new Float64Array(ndof);
+  for (let e = 0; e < n; e++) {
+    const Le = x[e + 1] - x[e], ke = beamElementStiffness(E, I, Le), dofs = [2 * e, 2 * e + 1, 2 * e + 2, 2 * e + 3];
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) K.add(dofs[i], dofs[j], ke[i][j]);
+    if (q) beamElementUdl(q, Le).forEach((v, i) => (F[dofs[i]] += v));
+  }
+  if (loadCase === "tip") F[2 * n] += -P;
+  const Korig = new Band(ndof, 3); Korig.a.set(K.a);
+  const Fs = F.slice(); [0, 1].forEach((d) => { K.constrain(d); Fs[d] = 0; });
+  const u = K.solve(Fs);
+  const Ku = Korig.matvec(u), R = [Ku[0] - F[0], Ku[1] - F[1]];
+  const Me = [], Ve = [];
+  for (let e = 0; e < n; e++) {
+    const Le = x[e + 1] - x[e], ke = beamElementStiffness(E, I, Le), ue = [u[2 * e], u[2 * e + 1], u[2 * e + 2], u[2 * e + 3]], feq = beamElementUdl(q, Le);
+    const fe = ke.map((row, i) => row.reduce((s, v, j) => s + v * ue[j], 0) - feq[i]);
+    Me.push([-fe[1], -fe[1] + fe[0] * Le + 0.5 * q * Le * Le]); Ve.push([fe[0], fe[0] + q * Le]);
+  }
+  const sample = (m = 10) => {
+    const out = { x: [], w: [], M: [], V: [], sb: [], vm: [] };
+    for (let e = 0; e < n; e++) {
+      const Le = x[e + 1] - x[e], ue = [u[2 * e], u[2 * e + 1], u[2 * e + 2], u[2 * e + 3]];
+      for (let k = e === 0 ? 0 : 1; k <= m; k++) {
+        const s = k / m, H = hermite(s, Le), xs = s * Le;
+        const M = Me[e][0] + Ve[e][0] * xs + 0.5 * q * xs * xs, V = Ve[e][0] + q * xs, sb = Math.abs(M) * c / I, tau = kShear * Math.abs(V) / A;
+        out.x.push(x[e] + xs); out.w.push(H.reduce((t, v, i) => t + v * ue[i], 0)); out.M.push(M); out.V.push(V); out.sb.push(sb); out.vm.push(Math.sqrt(sb * sb + 3 * tau * tau));
+      }
+    }
+    return out;
+  };
+  let maxM = Math.max(...Me.flat().map(Math.abs));
+  if (q) Me.forEach((m, e) => { const Le = x[e + 1] - x[e], s = -Ve[e][0] / q; if (s > 0 && s < Le) maxM = Math.max(maxM, Math.abs(m[0] - Ve[e][0] ** 2 / (2 * q))); });
+  const smp = sample(10), maxSb = maxM * c / I, maxVm = Math.max(Math.max(...smp.vm), maxSb);
+  return { x, w: Array.from(u).filter((_, i) => i % 2 === 0), theta: Array.from(u).filter((_, i) => i % 2 === 1), Me, Ve, sample: smp, q, I, A, c, E,
+           tip: u[2 * n], maxM, maxSb, maxVm, fos: mat.Sy / maxVm, reaction: R, ndof: ndof - 2 };
+}
+
+/* ---- Q4 plane stress ---- */
+const GP = 1 / Math.sqrt(3), XI = [-1, 1, 1, -1], ETA = [-1, -1, 1, 1];
+function planeStressD(E, nu) { const f = E / (1 - nu * nu); return [[f, f * nu, 0], [f * nu, f, 0], [0, 0, f * 0.5 * (1 - nu)]]; }
+function q4B(xy, xi, eta) {
+  const dN = [XI.map((a, i) => 0.25 * a * (1 + eta * ETA[i])), ETA.map((b, i) => 0.25 * b * (1 + xi * XI[i]))];
+  const J = [[0, 0], [0, 0]];
+  for (let i = 0; i < 4; i++) { J[0][0] += dN[0][i] * xy[i][0]; J[0][1] += dN[0][i] * xy[i][1]; J[1][0] += dN[1][i] * xy[i][0]; J[1][1] += dN[1][i] * xy[i][1]; }
+  const det = J[0][0] * J[1][1] - J[0][1] * J[1][0];
+  if (!(det > 0)) throw new Error("non-positive Jacobian");
+  const dx = [], dy = [];
+  for (let i = 0; i < 4; i++) { dx.push((J[1][1] * dN[0][i] - J[0][1] * dN[1][i]) / det); dy.push((-J[1][0] * dN[0][i] + J[0][0] * dN[1][i]) / det); }
+  const B = [new Array(8).fill(0), new Array(8).fill(0), new Array(8).fill(0)];
+  for (let i = 0; i < 4; i++) { B[0][2 * i] = dx[i]; B[1][2 * i + 1] = dy[i]; B[2][2 * i] = dy[i]; B[2][2 * i + 1] = dx[i]; }
+  return { B, det };
+}
+function q4Stiffness(xy, D, t) {
+  const ke = Array.from({ length: 8 }, () => new Array(8).fill(0));
+  for (const xi of [-GP, GP]) for (const eta of [-GP, GP]) {
+    const { B, det } = q4B(xy, xi, eta);
+    const DB = D.map((row) => B[0].map((_, j) => row[0] * B[0][j] + row[1] * B[1][j] + row[2] * B[2][j]));
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) ke[i][j] += (B[0][i] * DB[0][j] + B[1][i] * DB[1][j] + B[2][i] * DB[2][j]) * det * t;
+  }
+  return ke;
+}
+const vonMises = (sx, sy, txy) => Math.sqrt(sx * sx - sx * sy + sy * sy + 3 * txy * txy);
+/* PlaneStressModel.cantilever(L, h, b, mat, nx, ny, tip_force=-P, distribution="parabolic") */
+function solvePlaneCantilever({ L, h, b, P, nx, ny, mat }) {
+  const nodes = [], nn = (nx + 1) * (ny + 1), y0 = -h / 2;
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) nodes.push([L * i / nx, y0 + h * j / ny]);
+  const elems = [];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const n0 = i * (ny + 1) + j; elems.push([n0, n0 + ny + 1, n0 + ny + 2, n0 + 1]); }
+  const D = planeStressD(mat.E, mat.nu), ndof = 2 * nn, K = new Band(ndof, 2 * ny + 5), F = new Float64Array(ndof);
+  // structured mesh: every element is the same rectangle
+  const ke = q4Stiffness(elems[0].map((k) => nodes[k]), D, b);
+  elems.forEach((conn) => {
+    const dofs = conn.flatMap((k) => [2 * k, 2 * k + 1]);
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if (dofs[j] >= dofs[i]) K.add(dofs[i], dofs[j], ke[i][j]);
+  });
+  // parabolic tip shear on the right edge, consistent nodal loads (2-pt Gauss, exact for this integrand)
+  const right = Array.from({ length: ny + 1 }, (_, j) => nx * (ny + 1) + j), S = h, wts = new Array(ny + 1).fill(0);
+  for (let k = 0; k < ny; k++) {
+    const a = h * k / ny, bb = h * (k + 1) / ny;
+    for (const g of [-GP, GP]) { const t = 0.5 * (a + bb) + 0.5 * (bb - a) * g, phi = 6 * t * (S - t) / S ** 3 * 0.5 * (bb - a), n2 = (t - a) / (bb - a); wts[k] += phi * (1 - n2); wts[k + 1] += phi * n2; }
+  }
+  right.forEach((nd, k) => (F[2 * nd + 1] += -P * wts[k]));
+  for (let j = 0; j <= ny; j++) { K.constrain(2 * j); K.constrain(2 * j + 1); F[2 * j] = 0; F[2 * j + 1] = 0; }
+  const u = K.solve(F);
+  const stress = elems.map((conn) => {
+    const { B } = q4B(conn.map((k) => nodes[k]), 0, 0), ue = conn.flatMap((k) => [u[2 * k], u[2 * k + 1]]);
+    const eps = B.map((row) => row.reduce((s, v, i) => s + v * ue[i], 0)), sg = D.map((row) => row[0] * eps[0] + row[1] * eps[1] + row[2] * eps[2]);
+    return sg;
+  });
+  const vm = stress.map((s) => vonMises(s[0], s[1], s[2]));
+  const tip = right.reduce((s, nd) => s + u[2 * nd + 1], 0) / right.length;
+  return { nodes, elems, u, stress, vm, tip, maxVm: Math.max(...vm), ndof: ndof - 2 * (ny + 1) };
+}
+
+/* ---------- FEA UI ---------- */
+const fv = (id) => document.getElementById(id);
+let feaTab = "beam";
+const fCase = seg("f-case", () => updateFea());
+seg("fea-tabs", (v) => selectTab(v));
+function feaInputs() {
+  return { P: +fv("f-p").value, L: +fv("f-l").value / 1000, b: +fv("f-b").value / 1000, h: +fv("f-h").value / 1000,
+           loadCase: fCase.value, n: +fv("f-n").value, nx: +fv("f-nx").value, mat: AL6061 };
+}
+function autoNy(I) { return Math.max(1, Math.round(I.nx * I.h / I.L)); }
+function updateFea() {
+  const I = feaInputs();
+  fv("f-p-v").textContent = (I.P / 1000).toFixed(2) + " kN"; fv("f-l-v").textContent = Math.round(I.L * 1000) + " mm";
+  fv("f-b-v").textContent = Math.round(I.b * 1000) + " mm"; fv("f-h-v").textContent = Math.round(I.h * 1000) + " mm";
+  fv("f-n-v").textContent = I.n; fv("f-nx-v").textContent = I.nx; fv("f-ny-v").textContent = autoNy(I) + " (" + I.nx + " × " + autoNy(I) + " = " + I.nx * autoNy(I) + ")";
+  if (feaTab === "beam") updateBeam(I); else updatePlane(I);
+}
+function analyticBeam(I) {
+  const Iz = I.b * I.h ** 3 / 12, EI = I.mat.E * Iz, L = I.L, P = I.P;
+  if (I.loadCase === "udl") { const q = -P / L; return { w: (x) => q * x * x * (6 * L * L - 4 * L * x + x * x) / (24 * EI), tip: q * L ** 4 / (8 * EI), Mroot: q * L * L / 2, formula: "qL⁴/8EI" }; }
+  return { w: (x) => -P * x * x * (3 * L - x) / (6 * EI), tip: -P * L ** 3 / (3 * EI), Mroot: -P * L, formula: "PL³/3EI" };
+}
+function updateBeam(I) {
+  const r = solveCantileverBeam(I), an = analyticBeam(I), S = r.sample;
+  const relErr = an.tip ? Math.abs(r.tip - an.tip) / Math.abs(an.tip) : 0;
+  let interp = 0; S.x.forEach((x, i) => (interp = Math.max(interp, Math.abs(S.w[i] - an.w(x))))); const interpRel = an.tip ? interp / Math.abs(an.tip) : 0;
+  const fosTxt = Number.isFinite(r.fos) ? fmt(r.fos, 2) : "∞";
+  readouts(fv("beam-readouts"), [
+    { k: "Tip deflection, FE", v: fmt(r.tip * 1e3, 4) + " mm", sub: "analytic " + an.formula + ": " + fmt(an.tip * 1e3, 4) + " mm" },
+    { k: "Nodal error vs exact", v: relErr < 1e-9 ? "&lt; 1e-9" : relErr.toExponential(2), sub: "between nodes: " + (interpRel < 1e-9 ? "&lt; 1e-9" : interpRel.toExponential(2)) },
+    { k: "Root moment", v: fmt(r.Me[0][0], 1) + " N·m", sub: "reaction " + fmt(r.reaction[0], 1) + " N, " + fmt(r.reaction[1], 1) + " N·m" },
+    { k: "Max bending σ", v: fmt(r.maxSb / 1e6, 2) + " MPa", sub: "|M|max · c / I" },
+    { k: "Max von Mises", v: fmt(r.maxVm / 1e6, 2) + " MPa", sub: "√(σ² + 3τ²), screening" },
+    { k: "Factor of safety", v: fosTxt, sub: "vs S_y = 276 MPa" + (r.fos < 1 ? " · yields" : "") },
+    { k: "Free DOFs", v: String(r.ndof), sub: I.n + " Hermite elements" },
+  ]);
+  const s1 = css("--s1"), s2 = css("--s2"), ink3 = css("--ink-3");
+  const xa = Array.from({ length: 201 }, (_, i) => I.L * i / 200);
+  legend(fv("lg-defl"), [{ color: s1, label: "FE, Hermite cubic (● nodes)" }, { color: ink3, label: "analytic", thick: true }]);
+  lineChart(fv("c-defl"), {
+    series: [
+      { x: xa.map((v) => v * 1e3), y: xa.map((x) => an.w(x) * 1e3), color: ink3, width: 9, alpha: 0.35 },
+      { x: S.x.map((v) => v * 1e3), y: S.w.map((v) => v * 1e3), color: s1, width: 2 },
+      { x: r.x.map((v) => v * 1e3), y: r.w.map((v) => v * 1e3), color: s1, line: false, points: true, r: I.n > 12 ? 2.5 : 3.5 },
+    ],
+    xLabel: "x [mm]", yLabel: "w [mm]", yIncludeZero: true,
+    tooltip: (xv) => {
+      const xm = Math.min(I.L, Math.max(0, xv / 1e3)); let k = 0; S.x.forEach((x, i) => { if (Math.abs(x - xm) < Math.abs(S.x[k] - xm)) k = i; });
+      return { x: S.x[k] * 1e3, marks: [{ y: S.w[k] * 1e3, color: s1 }], html: "x = " + fmt(S.x[k] * 1e3, 1) + " mm<br>w<sub>FE</sub> = " + fmt(S.w[k] * 1e3, 4) + " mm<br>w<sub>exact</sub> = " + fmt(an.w(S.x[k]) * 1e3, 4) + " mm" };
+    },
+  });
+  legend(fv("lg-stress"), [{ color: s2, label: "bending σ = |M|c/I" }, { color: s1, label: "von Mises, screening", dash: true }]);
+  lineChart(fv("c-stress"), {
+    series: [
+      { x: S.x.map((v) => v * 1e3), y: S.sb.map((v) => v / 1e6), color: s2, width: 2 },
+      { x: S.x.map((v) => v * 1e3), y: S.vm.map((v) => v / 1e6), color: s1, width: 2, dash: [5, 4] },
+    ],
+    refLines: [{ y: I.mat.Sy / 1e6, label: "S_y 276 MPa" }], xLabel: "x [mm]", yLabel: "stress [MPa]", yIncludeZero: true,
+    tooltip: (xv) => {
+      const xm = Math.min(I.L, Math.max(0, xv / 1e3)); let k = 0; S.x.forEach((x, i) => { if (Math.abs(x - xm) < Math.abs(S.x[k] - xm)) k = i; });
+      return { x: S.x[k] * 1e3, marks: [{ y: S.sb[k] / 1e6, color: s2 }, { y: S.vm[k] / 1e6, color: s1 }],
+               html: "x = " + fmt(S.x[k] * 1e3, 1) + " mm<br>M = " + fmt(S.M[k], 1) + " N·m · V = " + fmt(S.V[k], 1) + " N<br>σ<sub>b</sub> = " + fmt(S.sb[k] / 1e6, 2) + " MPa<br>σ<sub>vm</sub> = " + fmt(S.vm[k] / 1e6, 2) + " MPa" };
+    },
+  });
+  fv("beam-note").textContent = I.loadCase === "tip"
+    ? "Cubic Hermite elements contain the exact solution for a tip load, so results match beam theory to round-off on any mesh; the element slider changes plot resolution, not accuracy. The 2-D model shows real convergence."
+    : "Under a uniform load the nodal values are still exact, but the true deflection is a quartic, so the cubic interpolation between nodes carries a small error. It shrinks as elements are added.";
+}
+let planeCache = { key: null, conv: null };
+function updatePlane(I) {
+  const ny = autoNy(I), t0 = performance.now();
+  const r = solvePlaneCantilever({ L: I.L, h: I.h, b: I.b, P: I.P, nx: I.nx, ny, mat: I.mat });
+  const ms = performance.now() - t0;
+  const Iz = I.b * I.h ** 3 / 12, EI = I.mat.E * Iz, A = I.b * I.h;
+  const eb = -I.P * I.L ** 3 / (3 * EI), timo = eb - I.P * I.L / (5 / 6 * I.mat.G * A), sRoot = I.P * I.L * (I.h / 2) / Iz;
+  const err = timo ? Math.abs(r.tip - timo) / Math.abs(timo) : 0;
+  readouts(fv("plane-readouts"), [
+    { k: "Tip deflection, Q4", v: fmt(r.tip * 1e3, 4) + " mm", sub: "mean u_y of the loaded edge" },
+    { k: "Timoshenko beam", v: fmt(timo * 1e3, 4) + " mm", sub: "Euler–Bernoulli " + fmt(eb * 1e3, 4) + " mm" },
+    { k: "Error vs Timoshenko", v: fmt(err * 100, 2) + " %", sub: "shear locking on coarse meshes" },
+    { k: "Max centroid von Mises", v: fmt(r.maxVm / 1e6, 2) + " MPa", sub: "beam theory PLc/I = " + fmt(sRoot / 1e6, 2) + " MPa" },
+    { k: "Factor of safety", v: r.maxVm > 0 ? fmt(I.mat.Sy / r.maxVm, 2) : "∞", sub: "vs S_y = 276 MPa" },
+    { k: "Free DOFs", v: String(r.ndof), sub: "solved in " + fmt(ms, 1) + " ms" },
+  ]);
+  drawContour(r, I);
+  const key = [I.P, I.L, I.b, I.h].join("|");
+  if (planeCache.key !== key) {
+    const sizes = [4, 8, 16, 32, 64, 96];
+    planeCache = { key, conv: sizes.map((nx) => { const nyk = Math.max(1, Math.round(nx * I.h / I.L)), rr = solvePlaneCantilever({ L: I.L, h: I.h, b: I.b, P: I.P, nx, ny: nyk, mat: I.mat }); return { nx, ny: nyk, dofs: rr.ndof, tip: rr.tip }; }) };
+  }
+  const conv = planeCache.conv.map((c) => ({ ...c, err: Math.abs(c.tip - timo) / Math.abs(timo) * 100 }));
+  const cur = { nx: I.nx, ny, dofs: r.ndof, err: err * 100 };
+  const s3 = css("--s3"), s2 = css("--s2");
+  legend(fv("lg-conv"), [{ color: s3, label: "refinement series" }, { color: s2, label: "current mesh" }]);
+  if (I.P > 0) {
+    lineChart(fv("c-conv"), {
+      series: [{ x: conv.map((c) => c.dofs), y: conv.map((c) => Math.max(c.err, 1e-6)), color: s3, width: 2, points: true }, { x: [cur.dofs], y: [Math.max(cur.err, 1e-6)], color: s2, line: false, points: true, r: 6 }],
+      xLog: true, yLog: true, xLabel: "free DOFs, log", yLabel: "error [%], log", xFmt: (v) => sig(v, 2), yFmt: (v) => sig(v, 2),
+      tooltip: (xv) => { const all = conv.concat([cur]); let k = 0; all.forEach((c, i) => { if (Math.abs(Math.log10(c.dofs / xv)) < Math.abs(Math.log10(all[k].dofs / xv))) k = i; }); const c = all[k];
+        return { x: c.dofs, marks: [{ y: Math.max(c.err, 1e-6), color: k === all.length - 1 ? s2 : s3 }], html: c.nx + " × " + c.ny + " mesh" + (k === all.length - 1 ? " (current)" : "") + "<br>" + c.dofs + " free DOFs<br>error " + fmt(c.err, 3) + " %" }; },
+    });
+  }
+  fv("conv-table").innerHTML = "<thead><tr><th>Mesh</th><th class=num>Free DOFs</th><th class=num>Tip deflection [mm]</th><th class=num>Error vs Timoshenko [%]</th></tr></thead><tbody>" +
+    conv.map((c) => "<tr><td>" + c.nx + " × " + c.ny + "</td><td class=num>" + c.dofs + "</td><td class=num>" + fmt(c.tip * 1e3, 5) + "</td><td class=num>" + fmt(c.err, 3) + "</td></tr>").join("") + "</tbody>";
+}
+function drawContour(r, I) {
+  const cv = fv("c-contour"); const { ctx, w, h } = setupCanvas(cv, cv.clientHeight || 250);
+  ctx.clearRect(0, 0, w, h);
+  const maxU = Math.max(1e-30, ...r.nodes.map((_, k) => Math.abs(r.u[2 * k + 1])));
+  const scale = I.P > 0 ? 0.2 * I.L / maxU : 0;
+  const def = r.nodes.map(([x, y], k) => [x + scale * r.u[2 * k], y + scale * r.u[2 * k + 1]]);
+  let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+  def.concat(r.nodes).forEach(([x, y]) => { xmin = Math.min(xmin, x); xmax = Math.max(xmax, x); ymin = Math.min(ymin, y); ymax = Math.max(ymax, y); });
+  const pad = 26, s = Math.min((w - 2 * pad) / (xmax - xmin), (h - 2 * pad - 14) / (ymax - ymin));
+  const ox = pad + ((w - 2 * pad) - (xmax - xmin) * s) / 2, oy = pad + 14;
+  const P = ([x, y]) => [ox + (x - xmin) * s, oy + (ymax - y) * s];
+  const ink = css("--ink"), ink3 = css("--ink-3");
+  ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = ink3; ctx.lineWidth = 1;
+  const c0 = [[0, -I.h / 2], [I.L, -I.h / 2], [I.L, I.h / 2], [0, I.h / 2]].map(P); ctx.beginPath(); c0.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.stroke(); ctx.restore();
+  const vmax = Math.max(r.maxVm, 1e-9);
+  r.elems.forEach((conn, e) => { ctx.beginPath(); conn.forEach((k, i) => { const p = P(def[k]); i ? ctx.lineTo(...p) : ctx.moveTo(...p); }); ctx.closePath(); ctx.fillStyle = rampColor(r.vm[e] / vmax); ctx.fill(); ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.6; ctx.stroke(); });
+  // deformed boundary outline (structured mesh: nodes numbered i*(ny+1)+j)
+  const ny = r.nodes.filter((n) => n[0] === 0).length - 1, nx = r.nodes.length / (ny + 1) - 1;
+  const idx = (i, j) => i * (ny + 1) + j, ring = [];
+  for (let i = 0; i <= nx; i++) ring.push(idx(i, 0));
+  for (let j = 1; j <= ny; j++) ring.push(idx(nx, j));
+  for (let i = nx - 1; i >= 0; i--) ring.push(idx(i, ny));
+  for (let j = ny - 1; j > 0; j--) ring.push(idx(0, j));
+  ctx.beginPath(); ring.forEach((k, i) => { const p = P(def[k]); i ? ctx.lineTo(...p) : ctx.moveTo(...p); }); ctx.closePath(); ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.stroke();
+  // clamp hatch
+  const [cxp, cyTop] = P([0, I.h / 2]), cyBot = P([0, -I.h / 2])[1];
+  ctx.beginPath(); ctx.moveTo(cxp, cyTop - 6); ctx.lineTo(cxp, cyBot + 6); for (let y = cyTop - 6; y < cyBot + 6; y += 5) { ctx.moveTo(cxp, y); ctx.lineTo(cxp - 6, y + 6); } ctx.strokeStyle = ink; ctx.stroke();
+  ctx.fillStyle = ink3; ctx.font = monoFont(10.5); ctx.textAlign = "left"; ctx.textBaseline = "top";
+  ctx.fillText(("deformation × " + (scale ? sig(scale, 3) : "0") + " · dashed = undeformed").toUpperCase(), 10, 8);
+  fv("cb-bar").style.background = "linear-gradient(90deg," + [0, 0.25, 0.5, 0.75, 1].map((t) => rampColor(t)).join(",") + ")";
+  fv("cb-lo").textContent = "0 MPa"; fv("cb-hi").textContent = fmt(vmax / 1e6, 1) + " MPa";
+  cv._contour = { r, def, P, I };
+  if (!cv._hoverBound) {
+    cv._hoverBound = true; const tip = cv.parentElement.querySelector(".tooltip");
+    cv.addEventListener("mousemove", (ev) => {
+      const c = cv._contour, rect = cv.getBoundingClientRect(), mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+      let hit = -1;
+      for (let e = 0; e < c.r.elems.length && hit < 0; e++) {
+        const pts = c.r.elems[e].map((k) => c.P(c.def[k])); let inside = false;
+        for (let i = 0, j = 3; i < 4; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > my) !== (yj > my) && mx < (xj - xi) * (my - yi) / (yj - yi) + xi) inside = !inside; }
+        if (inside) hit = e;
+      }
+      if (hit < 0) { tip.style.display = "none"; return; }
+      const sgm = c.r.stress[hit], ctr = c.r.elems[hit].reduce((a, k) => [a[0] + c.r.nodes[k][0] / 4, a[1] + c.r.nodes[k][1] / 4], [0, 0]);
+      tip.innerHTML = "element " + hit + " @ x = " + fmt(ctr[0] * 1e3, 1) + ", y = " + fmt(ctr[1] * 1e3, 1) + " mm<br>σ<sub>vm</sub> = " + fmt(c.r.vm[hit] / 1e6, 2) + " MPa<br>σ<sub>x</sub> = " + fmt(sgm[0] / 1e6, 2) + " · σ<sub>y</sub> = " + fmt(sgm[1] / 1e6, 2) + " · τ<sub>xy</sub> = " + fmt(sgm[2] / 1e6, 2) + " MPa";
+      tip.style.display = "block"; placeTip(tip, cv, ev, 12);
+    });
+    cv.addEventListener("mouseleave", () => (tip.style.display = "none"));
+  }
+}
+function selectTab(name) {
+  feaTab = name;
+  fv("pane-beam").hidden = name !== "beam"; fv("pane-plane").hidden = name !== "plane";
+  fv("ctl-beam").hidden = name !== "beam"; fv("ctl-plane").hidden = name !== "plane";
+  updateFea();
+}
+["f-p", "f-l", "f-b", "f-h", "f-n", "f-nx"].forEach((id) => fv(id).addEventListener("input", updateFea));
+updateFea();
+
+function redrawAll() { drawGears(); gearLegend(); updateFea(); }
+let rsz; window.addEventListener("resize", () => { clearTimeout(rsz); rsz = setTimeout(redrawAll, 120); });
+themeListeners.push(redrawAll);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(redrawAll);
+
+// expose the ports for verification from the browser console
+window.MechSimPy = { SpurGear, contactRatio, centerDistance, undercutLimit, solveGearTrain, solveCantileverBeam, solvePlaneCantilever, AL6061 };
+</script>
+</body>
+</html>
